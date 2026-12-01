@@ -1,0 +1,46 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Local virtual environment ---
+.venv/
+
+# --- Data: downloaded or generated, never versioned ---
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# --- Per-run outputs (checkpoints, logs): stored on Google Drive ---
+results/runs/*
+!results/runs/.gitkeep
+
+# --- Model weights, wherever they are ---
+*.pt
+*.pth
+*.ckpt
+
+# --- Personal assistant files: kept locally, never versioned ---
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# --- Secrets ---
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+secrets/
+
+# --- OS / editors (personal configuration) ---
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+*.code-workspace

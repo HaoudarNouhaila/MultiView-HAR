@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multiview-har"
+version = "0.1.0"
+description = "Multi-view classification of inertial time series for human activity recognition (UCI HAR)."
+readme = "README.md"
+requires-python = ">=3.12"
+# Dependencies are intentionally managed in requirements.txt (pinned to the Colab versions),
+# so that installing this package on Colab never reinstalls or replaces the CUDA build of torch.
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

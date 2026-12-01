@@ -1,0 +1,9 @@
+# Core scientific stack, pinned to the versions observed on Google Colab (diagnostic of 2026-12-01).
+# On Colab these packages are preinstalled (torch with CUDA 13.0): do not reinstall torch there.
+# Locally (Windows, CPU only), PyPI provides the CPU build of torch.
+numpy==2.4.6
+pandas==2.2.3
+scikit-learn==1.6.1
+matplotlib==3.10.0
+seaborn==0.13.2
+torch==2.14.1

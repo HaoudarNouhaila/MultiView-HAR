@@ -1,0 +1,5 @@
+# Local development only (not needed on Colab, which provides its own Jupyter).
+-r requirements.txt
+jupyterlab==4.6.6
+ipykernel==7.4.0
+pytest==9.2.0
