@@ -74,8 +74,11 @@ MultiView-HAR/
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pip install -e . --no-deps
+.\.venv\Scripts\python.exe -c "from multiview_har.data import download_uci_har; download_uci_har()"
 .\.venv\Scripts\python.exe -m pytest -v
 ```
+
+`download_uci_har()` télécharge l'archive officielle dans `data/raw/`, vérifie ses empreintes SHA-256 (archive et archive interne) et extrait les fichiers. Un second appel ne retélécharge rien si les fichiers présents sont valides.
 
 ## Exécution sur Google Colab (GPU)
 

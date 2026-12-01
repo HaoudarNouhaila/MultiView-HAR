@@ -96,3 +96,11 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Résultats :** avec le dataset, 21/21 tests de `test_data.py` réussis (7,0 s) ; suite complète 29/29. Sans le dataset (dossier masqué temporairement puis restauré) : 12 réussis, 17 ignorés.
 - **Observation :** la norme médiane de la gravité vaut ≈ 1,026 *g* et non 1,000 *g* (écart d'environ 2,6 %, origine non déterminée : calibration du capteur possible). À garder en tête pour l'EDA.
 - **Limite :** le test physique vérifie l'alignement entre `total_acc` et `body_acc`, pas entre l'accéléromètre et le gyroscope (piste : relation $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$ en Phase 2).
+
+## 2026-12-01 — Phase 1.2c : téléchargement reproductible
+
+- **Code ajouté dans `src/multiview_har/data.py` :** constantes `DATASET_URL`, `ARCHIVE_SHA256`, `INNER_ARCHIVE_SHA256` ; fonctions `sha256_of_file` (lecture par blocs de 1 Mio), `verify_sha256`, `safe_extract` (refus des chemins sortant du dossier, `__MACOSX` et `.DS_Store` ignorés), `required_dataset_files` (24 fichiers), `is_dataset_complete`, `_download` (fichier temporaire `.part` puis renommage), `download_uci_har(raw_dir, force, verbose)`. Bibliothèque standard uniquement (`hashlib`, `urllib.request`, `zipfile`, `shutil`).
+- **Tests ajoutés :** `tests/test_download.py`, 7 tests sans accès réseau (vecteur de test SHA-256 de « abc », lecture par blocs, empreinte erronée, métadonnées macOS, traversée de chemin `../`, téléchargement corrompu, pipeline complet et idempotence avec l'archive locale via `monkeypatch`). Résultats : 7/7 ; suite complète 36/36.
+- **Configuration pytest :** `tmp_path_retention_policy = "failed"` dans `pyproject.toml`, pour ne pas conserver les ~270 Mo extraits par le test de pipeline.
+- **Vérification réelle (réseau) :** téléchargement complet dans un dossier temporaire en 26,7 s ; empreintes SHA-256 identiques à celles du 2026-12-01 (Phase 1.1) ; 28 fichiers extraits (le `.DS_Store` de la Phase 1.1 n'est plus extrait) ; `load_split` fonctionne sur le résultat. Second appel : rien n'est retéléchargé (0,2 s). Appel sur `data/raw/` du projet : tout est reconnu comme présent et valide. Dossier temporaire supprimé ensuite.
+- **README :** commande de téléchargement ajoutée à l'installation.
