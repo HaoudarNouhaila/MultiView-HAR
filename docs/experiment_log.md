@@ -87,3 +87,12 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Résultats (local, CPU) :** train `acc` et `gyro` (7352, 128, 3) float64, 22,6 Mo chacun ; `labels` et `subjects` (7352,) int64 ; test (2947, 128, 3) et (2947,). Durées : 0,20 s pour un fichier, 1,2 s pour tout le train, 0,5 s pour le test.
 - **Vérifications :** valeurs parsées identiques au texte brut (ex. `1.0128170e+000` → 1.012817) ; aller-retour `X[:, :, c]` identique au fichier du canal c pour les 6 canaux du train.
 - **Observation (une seule fenêtre) :** fenêtre 0 du train = STANDING, participant 1 ; `total_acc` au premier pas ≈ (1,013 ; −0,123 ; 0,103) *g*, norme ≈ 1,025 *g*, compatible avec une posture immobile (gravité ≈ 1 *g*). À examiner systématiquement en Phase 2.
+
+## 2026-12-01 — Phase 1.2b : tests automatiques du chargement
+
+- **Fichier créé :** `tests/test_data.py` — 4 tests unitaires sur fichiers synthétiques (toujours exécutés) et 9 fonctions de test sur les données réelles (17 cas paramétrés, ignorés si le dataset est absent).
+- **Calibration du test physique (exploration avant écriture du test) :** gravité = `total_acc − body_acc`. Norme par échantillon : train [0,902 ; 1,109] *g*, médiane 1,026 ; test [0,894 ; 1,091] *g*, médiane 1,027. Variation moyenne entre échantillons consécutifs : gravité 0,0003 *g* contre 0,032 *g* pour `total_acc` (rapport ≈ 0,009).
+- **Contrôle négatif (train) :** sur des données volontairement désalignées, le rapport des variations passe à 1,48 (body décalé d'une fenêtre), 1,73 (lignes mélangées) et 1,17 (axes x et y échangés), et 29 % à 41 % des échantillons sortent de l'intervalle [0,85 ; 1,15] *g* (0 % sur les données correctes). Seuils retenus : norme dans [0,85 ; 1,15] *g* et rapport < 0,1.
+- **Résultats :** avec le dataset, 21/21 tests de `test_data.py` réussis (7,0 s) ; suite complète 29/29. Sans le dataset (dossier masqué temporairement puis restauré) : 12 réussis, 17 ignorés.
+- **Observation :** la norme médiane de la gravité vaut ≈ 1,026 *g* et non 1,000 *g* (écart d'environ 2,6 %, origine non déterminée : calibration du capteur possible). À garder en tête pour l'EDA.
+- **Limite :** le test physique vérifie l'alignement entre `total_acc` et `body_acc`, pas entre l'accéléromètre et le gyroscope (piste : relation $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$ en Phase 2).
