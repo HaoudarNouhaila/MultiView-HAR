@@ -20,7 +20,7 @@ Les hypothèses associées et le protocole expérimental sont décrits dans [doc
 
 ## Données
 
-[UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) : 30 participants, 6 activités, signaux échantillonnés à 50 Hz et découpés en fenêtres de 128 mesures (2,56 s, chevauchement de 50 %). Ces caractéristiques, issues de la documentation officielle, seront vérifiées sur les fichiers en Phase 1.
+[UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) : 30 participants, 6 activités, signaux échantillonnés à 50 Hz et découpés en fenêtres de 128 mesures (2,56 s, chevauchement de 50 %). Les nombres de participants (21 en train, 9 en test, disjoints), de fenêtres (7 352 + 2 947 = 10 299), d'activités et la longueur des fenêtres ont été vérifiés sur les fichiers (Phase 1.1) ; la fréquence d'échantillonnage et le chevauchement proviennent de la documentation officielle.
 
 Seuls les fichiers **Inertial Signals** (déjà filtrés et segmentés par les auteurs du dataset) sont utilisés :
 
@@ -106,4 +106,4 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 
 Davide Anguita, Alessandro Ghio, Luca Oneto, Xavier Parra et Jorge L. Reyes-Ortiz. *A Public Domain Dataset for Human Activity Recognition Using Smartphones.* 21st European Symposium on Artificial Neural Networks, Computational Intelligence and Machine Learning (ESANN 2013), Bruges, Belgique, 2013.
 
-La référence et la licence du dataset seront confirmées à partir de sa documentation officielle en Phase 1.
+Selon le README du dataset, toute publication utilisant ces données doit citer la référence ci-dessus, et tout usage commercial est interdit.

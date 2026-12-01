@@ -68,3 +68,22 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - Les fichiers personnels de l'assistant de code (`CLAUDE.md`, `CLAUDE.local.md`, dossier `.claude/`) sont conservés en local et exclus de Git.
 - Motifs d'exclusion des secrets complétés (`.env`, `.env.*`, `*.pem`, `*.key`, `credentials*.json`, `secrets/`) ainsi que des configurations personnelles d'éditeur.
 - Exclusions vérifiées avec `git check-ignore` avant le premier commit.
+
+## 2026-12-01 — Phase 1.1 : téléchargement et vérification du dataset
+
+- **Source officielle :** `https://archive.ics.uci.edu/static/public/240/human+activity+recognition+using+smartphones.zip` — 61 005 872 octets, signature zip valide.
+- **Empreintes SHA-256 :** archive téléchargée `c00b803081a5c797cd5e4b83700a9810b38d53d9d84e01917e090e1fdbc81031` ; archive interne `UCI HAR Dataset.zip` `2045e435c955214b38145fb5fa00776c72814f01b203fec405152dac7d5bfeb0`.
+- **Structure :** archive imbriquée (zip contenant un zip et un fichier `.names`). Contenu inspecté avant extraction (aucun chemin suspect) ; 40 entrées `__MACOSX` non extraites ; 29 fichiers extraits dans `data/raw/UCI HAR Dataset/` (dont un `.DS_Store` sans importance).
+- **Vérifié sur les fichiers :** 21 participants en train, 9 en test (2, 4, 9, 10, 12, 13, 18, 20, 24), aucun en commun, 30 au total ; 7 352 + 2 947 = 10 299 fenêtres ; 128 valeurs sur chaque ligne des 18 fichiers de signaux ; labels 1 à 6 ; 561 features par ligne de `X_*`.
+- **Distribution des classes (train / test) :** WALKING 1226 / 496, WALKING_UPSTAIRS 1073 / 471, WALKING_DOWNSTAIRS 986 / 420, SITTING 1286 / 491, STANDING 1374 / 532, LAYING 1407 / 537. Fenêtres par participant : 281–409 (train), 288–381 (test).
+- **Documenté seulement (README, features_info) :** 50 Hz ; fenêtres de 2,56 s avec 50 % de chevauchement ; unités *g* et rad/s ; filtres médian et Butterworth d'ordre 3 à 20 Hz ; séparation de la gravité par Butterworth à 0,3 Hz (accélération uniquement) ; Samsung Galaxy S II à la taille ; 19–48 ans ; annotation vidéo ; découpage train/test par participant (70 % / 30 % des volontaires).
+- **Licence (README du dataset) :** citation obligatoire d'Anguita et al., ESANN 2013 ; usage commercial interdit.
+- **Points ouverts :** le README ne précise pas que les axes de l'accéléromètre et du gyroscope partagent le même repère (prérequis de l'analyse des axes alignés) ; vérification empirique proposée en Phase 2 via $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$. Le README du dataset est encodé en Latin-1.
+
+## 2026-12-01 — Phase 1.2a : module de chargement
+
+- **Branche Git :** `phase-1/data-loading` (créée depuis `main`, commit `b8b8df1`).
+- **Fichier créé :** `src/multiview_har/data.py` — constantes du dataset (vues, activités, longueur de fenêtre), `signal_file_path`, `load_signal_file` (`np.loadtxt`), `load_view` (`np.stack(axis=-1)`), `load_labels`, `load_subjects`, `load_split`. Chargement fidèle : float64, labels 1..6, participants 1..30 (conversions réservées à la Phase 3).
+- **Résultats (local, CPU) :** train `acc` et `gyro` (7352, 128, 3) float64, 22,6 Mo chacun ; `labels` et `subjects` (7352,) int64 ; test (2947, 128, 3) et (2947,). Durées : 0,20 s pour un fichier, 1,2 s pour tout le train, 0,5 s pour le test.
+- **Vérifications :** valeurs parsées identiques au texte brut (ex. `1.0128170e+000` → 1.012817) ; aller-retour `X[:, :, c]` identique au fichier du canal c pour les 6 canaux du train.
+- **Observation (une seule fenêtre) :** fenêtre 0 du train = STANDING, participant 1 ; `total_acc` au premier pas ≈ (1,013 ; −0,123 ; 0,103) *g*, norme ≈ 1,025 *g*, compatible avec une posture immobile (gravité ≈ 1 *g*). À examiner systématiquement en Phase 2.
