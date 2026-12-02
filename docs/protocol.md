@@ -170,7 +170,7 @@ $$S(P) = \sum_{\{i,j\} \subset V_1} |\rho_{ij}| + \sum_{\{i,j\} \subset V_2} |\r
 
 | ID | Phase | Architecture | Entrée | Fusion |
 |---|---|---|---|---|
-| B01 | 5 | Régression logistique ou Random Forest sur features statistiques | *à décider en Phase 5* | — |
+| B01 | 5 | Régression logistique et Random Forest sur 82 caractéristiques statistiques ; B01 = famille de meilleur macro-F1 de validation | `total_acc` + `body_gyro` | — |
 | E01 | 6 | CNN 1D | accéléromètre | mono-vue |
 | E02 | 6 | CNN 1D | gyroscope | mono-vue |
 | E03 | 6 | LSTM | accéléromètre | mono-vue |
@@ -183,6 +183,13 @@ $$S(P) = \sum_{\{i,j\} \subset V_1} |\rho_{ij}| + \sum_{\{i,j\} \subset V_2} |\r
 | E10 | 9 | LSTM | probabilités de E03 et E04 | Late |
 | VGS-CNN-P01…P10 | 10 | CNN 1D : encodeurs spécifiques + encodeur partagé + classifieur | partitions P01 à P10 | regroupement des variables |
 | VGS-LSTM-P01…P10 | 10 | LSTM : encodeurs spécifiques + encodeur partagé + classifieur | partitions P01 à P10 | regroupement des variables |
+
+**Spécification de B01 (fixée le 2026-12-02, Phase 5.0, avant tout entraînement).**
+- **Caractéristiques (82 par fenêtre, en unités physiques**, obtenues par transformation inverse de la standardisation de la Phase 3) : pour chacune des 6 variables, moyenne, écart-type, minimum, maximum, médiane, IQR, asymétrie, kurtosis en excès, $\log_{10}$ de la puissance entre 0,3 et 3 Hz et entre 3 et 20 Hz (périodogramme de Hann), fréquence dominante entre 0,3 et 20 Hz, moyenne des variations absolues successives (72) ; corrélations intra-fenêtre entre axes d'un même capteur (6) ; moyenne et écart-type de $\lVert a \rVert$ et de $\lVert \omega \rVert$ (4). Chaque caractéristique est calculée fenêtre par fenêtre ; les 561 caractéristiques du dataset ne sont pas utilisées.
+- **Modèles :** régression logistique multinomiale (pénalité L2, caractéristiques standardisées sur l'entraînement), $C \in \{0{,}01 ; 0{,}1 ; 1 ; 10 ; 100\}$ ; Random Forest de 500 arbres, `max_features` ∈ {√p ; 0,3} × `min_samples_leaf` ∈ {1 ; 5 ; 20}, graines 0, 1 et 2.
+- **Sélection :** configuration de meilleur macro-F1 de validation dans chaque famille (moyenne sur les graines pour la Random Forest) ; B01 = famille de meilleur macro-F1 de validation ; les deux familles sont rapportées. Entraînement sur les 16 participants d'entraînement uniquement, sans réentraînement sur entraînement + validation ; évaluation sur le test en Phase 11 seulement.
+- **Analyses exploratoires :** importance par permutation des caractéristiques de chaque capteur sur la validation ; variantes mono-capteur (caractéristiques de l'accéléromètre seul, du gyroscope seul) sélectionnées selon la même procédure.
+- **Coût :** temps d'ajustement et d'inférence mesurés sur le CPU local, matériel et nombre de threads enregistrés ; ces durées ne sont pas comparables aux durées mesurées sur GPU (comparaison sur un même matériel en Phase 11).
 
 Expériences complémentaires envisagées : vue `body_acc` à la place de `total_acc` ; robustesse à l'absence d'un capteur (méthodologie à définir avant toute mise en œuvre).
 
@@ -231,3 +238,4 @@ Chaque run enregistre : identifiant d'expérience (et partition pour la VGS), co
 - **2026-12-02 (Phase 2.6) :** éléments de l'analyse exploratoire utiles à la décision de normalisation ajoutés à la section 4, sans décision (réservée à la Phase 3).
 - **2026-12-02 (Phase 3) :** normalisation, type de stockage, disposition des tenseurs et encodage des labels fixés (section 4).
 - **2026-12-02 (Phase 4) :** implémentation de l'entraînement, des métriques et de la traçabilité des runs décrite (sections 7, 8 et 11), sans modification des choix scientifiques.
+- **2026-12-02 (Phase 5.0) :** spécification de B01 fixée avant tout entraînement (section 6).
