@@ -1,0 +1,12 @@
+family,configuration,macro_f1_mean,macro_f1_std,runs
+logistic_regression,{'C': 0.01},0.894336,,1
+logistic_regression,{'C': 0.1},0.906946,,1
+logistic_regression,{'C': 1.0},0.898733,,1
+logistic_regression,{'C': 10.0},0.891872,,1
+logistic_regression,{'C': 100.0},0.882065,,1
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 1}",0.839392,0.00387025,3
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 5}",0.835514,0.0033551,3
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 20}",0.843381,0.00185811,3
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 1}",0.842267,0.000883804,3
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 5}",0.836519,0.000649099,3
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 20}",0.822289,0.000474374,3

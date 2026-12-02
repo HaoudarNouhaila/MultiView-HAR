@@ -1,0 +1,14 @@
+{
+  "family": "logistic_regression",
+  "configuration": "{'C': 0.1}",
+  "seeds": [
+    null
+  ],
+  "validation_macro_f1_mean": 0.9069464945914487,
+  "validation_macro_f1_std": 0.0,
+  "hardware": {
+    "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "logical_cpus": 8,
+    "random_forest_n_jobs": -1
+  }
+}

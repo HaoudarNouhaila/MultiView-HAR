@@ -19,3 +19,5 @@ where = ["src"]
 testpaths = ["tests"]
 # Keep temporary test folders only for failed tests (the download test extracts ~270 MB).
 tmp_path_retention_policy = "failed"
+# scikit-learn 1.6 passes an option removed from recent SciPy optimisers; the warning has no effect on the fit.
+filterwarnings = ["ignore:Unknown solver options. iprint"]
