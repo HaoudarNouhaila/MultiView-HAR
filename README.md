@@ -1,167 +1,281 @@
 # MultiView-HAR
 
-Classification multi-vue de séries temporelles multivariées issues de capteurs inertiels (accéléromètre et gyroscope) pour la reconnaissance d'activités humaines (Human Activity Recognition, HAR), sur le dataset public UCI HAR.
+**Multi-view deep learning on inertial time series for human activity recognition (UCI HAR).**
 
-Le projet compare des architectures CNN 1D et LSTM, trois stratégies de fusion (Early, Intermediate, Late) et une étude du regroupement des variables (*Variable Grouping Study*) : les 10 façons de répartir les six variables inertielles en deux vues de trois, dont un regroupement guidé par les relations statistiques entre variables.
+The project studies how two synchronized inertial sensors of a waist-mounted smartphone — an accelerometer and a gyroscope — should be combined to recognize the activity of people never seen during training. It compares 1D CNN and LSTM encoders, three fusion strategies (early, intermediate, late) and a **Variable Grouping Study (VGS)**: the 10 possible ways of splitting the six inertial variables into two views of three, including a grouping chosen from statistical dependencies alone.
 
-> **Statut : Phase 5 terminée (baseline B01) ; Phases 6 à 10 préparées, campagne GPU à exécuter.** Seuls des résultats de validation sont disponibles ; le test est réservé à l'évaluation finale (Phase 11). B01 (régression logistique sur 82 caractéristiques statistiques) : macro-F1 de validation 0,9069 ([rapport](docs/phase5_report.md)). Campagne des Phases 6 à 10 : [docs/training_campaign.md](docs/training_campaign.md).
+> **Status (2026-12-02).** Data analysis, preprocessing, the PyTorch pipeline and the machine-learning baseline **B01** are complete. The deep-learning experiments of Phases 6 to 10 (196 trainings) are implemented and tested; **their GPU campaign is in progress and no result is reported yet.** All results below are **validation** results; the official test set is reserved for a single final evaluation (Phase 11).
 
-## Questions de recherche
+| Phase | Content | Status |
+|---|---|---|
+| 1–4 | Data audit, exploratory analysis, preprocessing, PyTorch pipeline (validated on CPU and on a Colab T4 GPU) | done |
+| 5 | Baseline B01 (statistical features + logistic regression / random forest) | done — validation results below |
+| 6–10 | CNN / LSTM mono-view models, early, intermediate and late fusion, Variable Grouping Study | implemented and tested; **GPU campaign in progress** |
+| 11 | Single evaluation on the official test set, statistical comparisons | not started |
+| 12–13 | Analysis of the research questions, final documentation | not started |
 
-- **RQ1** — Quel capteur fournit les informations les plus discriminantes pour reconnaître les activités humaines ?
-- **RQ2** — La fusion de l'accéléromètre et du gyroscope améliore-t-elle les performances par rapport aux approches mono-vue ?
-- **RQ3** — Quelle architecture est la plus adaptée aux séries temporelles étudiées : CNN 1D ou LSTM ?
-- **RQ4** — Quelle stratégie de fusion est la plus efficace : Early, Intermediate ou Late Fusion ?
-- **RQ5** — Quels sont les compromis entre performances prédictives, complexité et coût computationnel ?
-- **RQ6** — Comment la répartition initiale des variables entre les vues influence-t-elle les performances de classification ?
-- **RQ7** — Les relations statistiques entre les variables permettent-elles d'identifier des regroupements plus performants ?
+## Research problem
 
-Les hypothèses associées et le protocole expérimental sont décrits dans [docs/protocol.md](docs/protocol.md).
+How should two heterogeneous, synchronized inertial sources be combined to recognize the activity of **unseen participants** from 2.56-second windows? At which level of the model should they be combined, and at what cost? More generally, does the way the variables are **distributed between the views** of a multi-view model influence its performance, and can this distribution be chosen from the statistical relations between variables, without training any model?
 
-## Données
+Each example *i* is a pair of views $X_i^{acc}, X_i^{gyro} \in \mathbb{R}^{128 \times 3}$, an activity label $y_i$ (6 classes) and a participant identifier $s_i$. The goal is a classifier $f(X^{acc}, X^{gyro}) \rightarrow \hat{y}$ that maximizes the **macro-F1** on participants absent from training.
 
-[UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) : 30 participants, 6 activités, signaux échantillonnés à 50 Hz et découpés en fenêtres de 128 mesures (2,56 s, chevauchement de 50 %). Les nombres de participants (21 en train, 9 en test, disjoints), de fenêtres (7 352 + 2 947 = 10 299), d'activités et la longueur des fenêtres ont été vérifiés sur les fichiers (Phase 1.1), de même que le chevauchement de 50 % entre fenêtres consécutives d'un même enregistrement (Phase 1.2d) ; la fréquence d'échantillonnage provient de la documentation officielle.
+| | Research question |
+|---|---|
+| RQ1 | Which sensor carries the most discriminative information? |
+| RQ2 | Does fusing accelerometer and gyroscope improve over single-view models? |
+| RQ3 | Which architecture suits these time series better: 1D CNN or LSTM? |
+| RQ4 | Which fusion strategy is the most effective: early, intermediate or late? |
+| RQ5 | What are the trade-offs between predictive performance, complexity and computational cost? |
+| RQ6 | How does the distribution of the variables between views influence classification performance? |
+| RQ7 | Can statistical relations between variables identify better-performing groupings? |
 
-Seuls les fichiers **Inertial Signals** (déjà filtrés et segmentés par les auteurs du dataset) sont utilisés :
+Each question has a pre-registered hypothesis (H1–H7) with the experiments that test it and what would contradict it: [docs/protocol.md](docs/protocol.md), section 3.
 
-| Vue | Canaux | Unité | Forme d'un ensemble |
+## Data and evaluation protocol
+
+- **Dataset:** [UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) — 30 participants, 6 activities (walking, walking upstairs, walking downstairs, sitting, standing, laying), 50 Hz signals already filtered and segmented by the dataset authors into windows of 128 samples (2.56 s) with 50 % overlap; 7,352 training and 2,947 test windows.
+- **Inputs:** only the *Inertial Signals* files, not the 561 pre-computed features.
+
+  | View | Variables | Unit | Shape |
+  |---|---|---|---|
+  | Accelerometer | `total_acc_x`, `total_acc_y`, `total_acc_z` ($a_x, a_y, a_z$) | g | (N, 128, 3) |
+  | Gyroscope | `body_gyro_x`, `body_gyro_y`, `body_gyro_z` ($g_x, g_y, g_z$) | rad/s | (N, 128, 3) |
+
+- **Subject-wise split:** the 21 participants of the official training set are divided into 16 training and 5 validation participants (8, 14, 21, 25, 27), with a selection rule fixed before any analysis ([`splits.py`](src/multiview_har/splits.py)). The 9 official test participants are never used for any choice. Windows are never split at random: with 50 % overlap, consecutive windows share half of their samples.
+- **No leakage:** every statistic that drives a modeling decision (standardization, dependence measures, cohesion scores) is computed on the 16 training participants only; standardization is a per-variable z-score fitted on them ([`configs/standardization.json`](configs/standardization.json)).
+- **Selection and metric:** models, hyperparameters, epochs and fusion weights are selected on the validation macro-F1. No difference is called significant without an appropriate statistical test; the comparison method (for instance paired by test participant) is fixed before the test results are examined.
+
+```mermaid
+flowchart LR
+    A["UCI HAR Inertial Signals<br/>10,299 windows of 128 samples"] --> B["Subject-wise split<br/>16 train · 5 validation · 9 test"]
+    B --> E["B01 baseline<br/>82 statistical features<br/>logistic regression / random forest"]
+    B --> C["Per-variable z-score<br/>fitted on the 16 training participants"]
+    C --> F["CNN / LSTM models<br/>mono-view · early · intermediate · late · VGS"]
+    E --> G["Selection on the<br/>validation macro-F1"]
+    F --> G
+    G --> H["Official test set<br/>evaluated once (Phase 11)"]
+```
+
+## Models
+
+### Encoders
+
+| | 1D CNN — input `(B, C, 128)` | LSTM — input `(B, 128, C)` |
+|---|---|---|
+| Encoder | 3 × [Conv1d (kernel 7, 64 channels) → BatchNorm → ReLU → MaxPool(2)] → `(B, 64, 16)` | 2-layer LSTM, 64 units, dropout 0.2 → `(B, 128, 64)` |
+| Vector summary | average over time → `(B, 64)` | last time step → `(B, 64)` |
+| Classifier | Dropout 0.3 → Linear(·, 6) | Dropout 0.3 → Linear(·, 6) |
+
+One output step of the CNN encoder sees 50 samples (1 s), about one gait cycle (1.10–1.19 s measured in Phase 2). Code: [`models.py`](src/multiview_har/models.py).
+
+### Fusion strategies (Phases 6–9)
+
+```mermaid
+flowchart TB
+    subgraph MONO["Mono-view · E01, E02 (CNN) · E03, E04 (LSTM)"]
+        direction LR
+        m_in["acc or gyro<br/>128 × 3"] --> m_enc["encoder"] --> m_head["classifier"]
+    end
+    subgraph EARLY["Early fusion · E05 (CNN) · E06 (LSTM)"]
+        direction LR
+        e_acc["acc<br/>128 × 3"] --> e_cat["concatenate channels<br/>128 × 6"]
+        e_gyr["gyro<br/>128 × 3"] --> e_cat
+        e_cat --> e_enc["encoder"] --> e_head["classifier"]
+    end
+    subgraph INTER["Intermediate fusion · E07 (CNN) · E08 (LSTM)"]
+        direction LR
+        i_acc["acc"] --> i_ea["encoder A"] --> i_cat["concatenate vectors<br/>64 + 64"]
+        i_gyr["gyro"] --> i_eg["encoder G"] --> i_cat
+        i_cat --> i_head["classifier"]
+    end
+    subgraph LATE["Late fusion · E09 (E01 + E02) · E10 (E03 + E04)"]
+        direction LR
+        l_acc["acc"] --> l_ma["mono-view model"] --> l_avg["w · p_acc + (1 − w) · p_gyro<br/>w chosen on validation"]
+        l_gyr["gyro"] --> l_mg["mono-view model"] --> l_avg
+    end
+    MONO ~~~ EARLY ~~~ INTER ~~~ LATE
+```
+
+### Variable Grouping Study (Phase 10)
+
+The six variables can be split into two views of three in $\binom{6}{3} / 2 = 10$ ways: the natural grouping by sensor (P01) and nine mixed partitions, each obtained by swapping one accelerometer axis with one gyroscope axis. All partitions are trained with the **same** architecture, so the number of parameters is identical for the 10 partitions (verified by a test): any difference comes from the grouping or from training randomness, not from capacity.
+
+```mermaid
+flowchart LR
+    X["6 variables<br/>a_x a_y a_z g_x g_y g_z"] --> P{"partition<br/>P01 … P10"}
+    P --> V1["view 1<br/>128 × 3"] --> E1["specific encoder E1"] --> H1["sequence<br/>T' × 64"]
+    P --> V2["view 2<br/>128 × 3"] --> E2["specific encoder E2"] --> H2["sequence<br/>T' × 64"]
+    H1 --> CAT["concatenate channels<br/>T' × 128"]
+    H2 --> CAT
+    CAT --> S["shared encoder S"] --> C["classifier<br/>6 logits"]
+```
+
+- **VGS-CNN:** E1, E2 = CNN encoders (`T' = 16`); S = Conv1d (128 → 64, kernel 3) → BatchNorm → ReLU → average over time.
+- **VGS-LSTM:** E1, E2 = 1-layer LSTMs (`T' = 128`); S = 1-layer LSTM (64 units) → last time step.
+
+**Statistically guided grouping (RQ7).** The cohesion score of a partition $P = (V_1, V_2)$ sums the absolute Pearson correlations of the variable pairs inside each view, computed on the 16 training participants before any training:
+
+```math
+S(P) = \sum_{\{i,j\} \subset V_1} |\rho_{ij}| + \sum_{\{i,j\} \subset V_2} |\rho_{ij}|
+```
+
+Values obtained in Phase 2.4 ([notebook 05](notebooks/05_variable_dependencies.ipynb)):
+
+| Partition | View 1 | View 2 | Type | $S(P)$ | 95 % participant-bootstrap interval |
+|---|---|---|---|---|---|
+| P01 | $a_x, a_y, a_z$ | $g_x, g_y, g_z$ | natural (by sensor) | 2.220 | [1.847, 2.576] |
+| P02 | $a_y, a_z, g_x$ | $a_x, g_y, g_z$ | mixed, aligned axes | 0.746 | [0.564, 0.940] |
+| P03 | $a_y, a_z, g_y$ | $a_x, g_x, g_z$ | mixed | 0.790 | [0.607, 0.953] |
+| P04 | $a_y, a_z, g_z$ | $a_x, g_x, g_y$ | mixed | 0.978 | [0.793, 1.156] |
+| P05 | $a_x, a_z, g_x$ | $a_y, g_y, g_z$ | mixed | 0.705 | [0.532, 0.871] |
+| P06 | $a_x, a_z, g_y$ | $a_y, g_x, g_z$ | mixed, aligned axes | 0.837 | [0.615, 1.016] |
+| P07 | $a_x, a_z, g_z$ | $a_y, g_x, g_y$ | mixed | 0.907 | [0.669, 1.091] |
+| P08 | $a_x, a_y, g_x$ | $a_z, g_y, g_z$ | mixed | 0.863 | [0.754, 0.960] |
+| P09 | $a_x, a_y, g_y$ | $a_z, g_x, g_z$ | mixed | 0.930 | [0.828, 1.025] |
+| P10 | $a_x, a_y, g_z$ | $a_z, g_x, g_y$ | mixed, aligned axes | 1.104 | [0.948, 1.240] |
+
+The most cohesive partition is the natural one (P01), in 100 % of 2,000 participant-bootstrap draws; the ranking of the nine mixed partitions is unstable. The pre-registered analysis (protocol, section 5.5) compares the variability between partitions with the variability between seeds (H6) and correlates $S(P)$ with the mean validation macro-F1 of the 10 partitions (Spearman, H7). The "aligned axes" partitions group one angular velocity with the two acceleration axes it rotates ($\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$, checked on the data in Phase 2.3); they are compared with the other mixed partitions as an exploratory analysis.
+
+### Training protocol and experiment inventory
+
+The same procedure applies to every trained experiment, VGS partitions included: AdamW, batch size 64, at most 60 epochs, early stopping on the validation macro-F1 (patience 10), gradient clipping at 1.0; a search over 4 configurations (learning rate ∈ {1e-3, 3e-4} × weight decay ∈ {1e-4, 1e-2}, seed 100), then 3 runs of the selected configuration (seeds 0, 1, 2). For a given seed, all VGS partitions of one architecture start from the same initial weights and see the same batches (paired design). Late fusion is not trained: its weight w ∈ {0, 0.05, …, 1} is chosen on the validation set.
+
+| Phase | Experiments | Trainable parameters | Trainings |
 |---|---|---|---|
-| Vue 1 — accéléromètre | `total_acc_x`, `total_acc_y`, `total_acc_z` | g | (N, 128, 3) |
-| Vue 2 — gyroscope | `body_gyro_x`, `body_gyro_y`, `body_gyro_z` | rad/s | (N, 128, 3) |
+| 6 — mono-view | E01 / E02 (CNN, acc / gyro), E03 / E04 (LSTM, acc / gyro) | 59,654 (CNN), 51,334 (LSTM) | 28 |
+| 7 — early fusion | E05 (CNN), E06 (LSTM) | 60,998, 52,102 | 14 |
+| 8 — intermediate fusion | E07 (CNN), E08 (LSTM) | 119,302, 102,662 | 14 |
+| 9 — late fusion | E09 (E01 + E02), E10 (E03 + E04) | sum of the two components | none |
+| 10 — VGS | VGS-CNN-P01…P10, VGS-LSTM-P01…P10 | 143,686 (CNN), 85,382 (LSTM) | 140 |
+| | | **Total** | **196** |
 
-**Découpage :** les 21 participants du train officiel sont répartis en 16 participants d'entraînement et 5 participants de validation (8, 14, 21, 25, 27), selon une règle fixée avant toute analyse (`src/multiview_har/splits.py`) ; les 9 participants du test officiel ne sont évalués qu'une fois, en fin de campagne (protocole, section 4).
+Details: [docs/training_campaign.md](docs/training_campaign.md); registry: [`experiments.py`](src/multiview_har/experiments.py); campaign engine (ordering, resumption, progress, cost estimate): [`campaign.py`](src/multiview_har/campaign.py).
 
-Les données ne sont pas versionnées dans ce dépôt (voir `data/`).
+## Results so far
 
-## Analyse exploratoire : principaux constats (Phase 2)
+### Exploratory analysis (Phase 2, training participants only)
 
-Constats descriptifs, obtenus sur les 16 participants d'entraînement ; ils orientent les hypothèses sans remplacer les expériences. Rapport détaillé : [docs/phase2_report.md](docs/phase2_report.md).
+Descriptive findings that motivated the hypotheses; they do not replace the experiments ([report](docs/phase2_report.md), in French).
 
-- L'accéléromètre informe surtout par son niveau (orientation de la gravité : 44 % à 74 % de sa variance expliqués par l'activité), le gyroscope par sa dynamique interne aux fenêtres (79 % à 98 % de sa variance) — [notebook 02](notebooks/02_distributions_and_subjects.ipynb).
-- Période du pas ≈ 0,56–0,60 s et du cycle de marche ≈ 1,10–1,19 s ; filtres documentés (20 Hz, séparation de la gravité à 0,3 Hz) vérifiés — [notebook 03](notebooks/03_frequency_analysis.ipynb).
-- Les axes du gyroscope suivent le même ordre que ceux de l'accéléromètre, avec une convention de signe de rotation inversée — [notebook 04](notebooks/04_sensor_frame_consistency.ipynb).
-- Le regroupement le plus cohésif selon les dépendances statistiques est le regroupement naturel par capteur (P01), de façon stable entre participants ; c'est aussi celui dont les vues sont le moins redondantes — [notebook 05](notebooks/05_variable_dependencies.ipynb).
-- Avec des descripteurs simples, l'accéléromètre sépare chaque paire d'activités au moins aussi bien que le gyroscope ; la variabilité entre participants est la principale difficulté, notamment pour SITTING / STANDING — [notebook 06](notebooks/06_view_complementarity.ipynb).
+- The accelerometer is informative mainly through its **level** (gravity orientation: 44–74 % of its variance explained by the activity), the gyroscope through its **within-window dynamics** (79–98 % of its variance).
+- Step period ≈ 0.56–0.60 s and gait cycle ≈ 1.10–1.19 s; the documented filters (20 Hz low-pass, gravity separation at 0.3 Hz) are confirmed on the signals.
+- Accelerometer and gyroscope axes share the same order, with an inverted rotation sign convention (best of 48 signed axis permutations for 13 of 16 participants).
+- Variability **between participants** is the main difficulty, notably for sitting vs standing.
 
-## Expériences prévues
+### Baseline B01 (Phase 5, validation set)
 
-| ID | Architecture | Entrée | Fusion |
-|---|---|---|---|
-| B01 | Régression logistique ou Random Forest sur features statistiques | à définir (Phase 5) | — |
-| E01 / E02 | CNN 1D | accéléromètre / gyroscope | mono-vue |
-| E03 / E04 | LSTM | accéléromètre / gyroscope | mono-vue |
-| E05 / E06 | CNN 1D / LSTM | acc + gyro (N, 128, 6) | Early |
-| E07 / E08 | CNN 1D / LSTM | deux encodeurs | Intermediate |
-| E09 / E10 | CNN 1D / LSTM | modèles mono-vue | Late |
-| VGS-CNN-P01…P10 / VGS-LSTM-P01…P10 | CNN 1D / LSTM : encodeurs spécifiques + encodeur partagé + classifieur | 10 partitions des 6 variables en 2 vues de 3 | regroupement des variables |
+82 statistical features per window, computed in physical units (12 per variable — moments, quantiles, band powers, dominant frequency — plus within-sensor correlations and signal norms); logistic regression (5 values of C) and random forest (6 configurations × 3 seeds, 500 trees), selected on the validation macro-F1 ([report](docs/phase5_report.md), [notebook 10](notebooks/10_baselines.ipynb)).
 
-Les 10 partitions (P01 = regroupement naturel par capteur, P02–P10 = regroupements mixtes) et le critère de regroupement statistique sont définis dans [docs/protocol.md](docs/protocol.md), section 5.
+| Model | Features | Validation macro-F1 |
+|---|---|---|
+| **B01 — logistic regression, C = 0.1** | accelerometer + gyroscope (82) | **0.9069** |
+| Random forest, max_features = √p, min_samples_leaf = 20 | accelerometer + gyroscope (82) | 0.8434 ± 0.0019 (3 seeds) |
+| Logistic regression, C = 0.1 *(exploratory)* | accelerometer only (41) | 0.8690 |
+| Logistic regression, C = 100 *(exploratory)* | gyroscope only (41) | 0.8077 |
 
-## Structure du projet
+- B01: accuracy 0.9137; F1 per activity 0.83 (walking), 0.85 (upstairs), 0.88 (downstairs), 0.94 (sitting), 0.95 (standing), 1.00 (laying); macro-F1 per validation participant from 0.70 (participant 14) to 0.99.
+- Grouped permutation importance: shuffling the accelerometer features lowers the macro-F1 by 0.63, the gyroscope features by 0.24.
+- Cost (local CPU, Intel Core i5-1135G7): fit 0.21 s, prediction 0.0011 ms per window, 498 parameters. These CPU timings are not compared with GPU timings of the neural networks; costs are compared on common hardware in Phase 11.
+
+<p align="center">
+  <img src="results/figures/phase5/b01_confusion_validation.png" alt="Row-normalized validation confusion matrix of B01" width="48%">
+  <img src="results/figures/phase5/b01_sensor_variants_f1_per_class.png" alt="Validation F1 per activity for the three feature sets" width="50%">
+</p>
+
+The main confusions are between the three walking activities; static postures are well separated. These observations are **consistent with** H1 (accelerometer more discriminative) and H2 (benefit of fusion) but do not test them: the hypotheses are tested by the deep-learning experiments, and with 5 validation participants no significance is claimed.
+
+### Deep-learning experiments (Phases 6–10)
+
+**In progress — no result is reported yet.** The campaign runs on Google Colab (Tesla T4); an experiment will be reported only when all its runs are complete, and the hypotheses will be analysed once the whole campaign is complete. Partial results can be inspected locally at any time (see [Reproducing](#reproducing-the-experiments)).
+
+## Reproducing the experiments
+
+Tested environments: Windows 11, Python 3.12, CPU (development, tests, B01); Google Colab, Python 3.13, Tesla T4 (training).
+
+```bash
+git clone https://github.com/HaoudarNouhaila/MultiView-HAR.git
+cd MultiView-HAR
+python -m venv .venv
+# activate: .venv\Scripts\activate (Windows) or source .venv/bin/activate (Linux, macOS)
+python -m pip install -r requirements-dev.txt
+python -m pip install -e . --no-deps
+python -c "from multiview_har.data import download_uci_har; download_uci_har()"  # official archive, SHA-256 checked
+python -m multiview_har.preprocessing   # standardized arrays, checked against results/tables/phase3/processed_arrays.csv
+python -m pytest                        # CUDA tests are skipped without a GPU
+```
+
+- **Exploratory analysis and baseline:** notebooks `02`–`07` and `10` regenerate the figures and tables of `results/`, e.g. `python -m jupyter nbconvert --to notebook --execute --inplace notebooks/10_baselines.ipynb`.
+- **GPU campaign (Google Colab):** open [`notebooks/11_training_campaign_colab.ipynb`](notebooks/11_training_campaign_colab.ipynb) on a T4 runtime and run all cells. Results and checkpoints are saved to Google Drive; completed runs are never recomputed and an interrupted session resumes where it stopped. Do **not** install `requirements.txt` on Colab (it would replace the CUDA build of PyTorch).
+- **Partial results during the campaign:** in a second Colab session, [`notebooks/12_export_partial_results_colab.ipynb`](notebooks/12_export_partial_results_colab.ipynb) zips the light result files from Google Drive (no checkpoint, no repository access needed). Locally:
+
+  ```bash
+  python -m multiview_har.campaign_report results/runs/campaign_results_partial.zip
+  ```
+
+  It rebuilds the progress, status and summary tables, the search results, the validation F1 per activity and a figure of the validation macro-F1 per experiment with B01 as reference, in `results/runs/campaign_report/`. The report is labelled **PARTIAL** while runs are pending, reads validation results only and runs no statistical test. A Google Drive folder download (zip) or a synchronized Drive folder is accepted as well.
+
+## Repository structure
 
 ```
 MultiView-HAR/
-├── README.md               # présentation du projet
-├── pyproject.toml          # déclaration du package Python et configuration de pytest
-├── requirements.txt        # bibliothèques scientifiques, versions épinglées (= Colab)
-├── requirements-dev.txt    # outils de développement locaux (JupyterLab, pytest)
-├── configs/
-│   └── standardization.json  # paramètres de standardisation (Phase 3)
-├── data/
-│   ├── raw/                # dataset téléchargé, jamais modifié (non versionné)
-│   └── processed/          # tenseurs préparés (non versionné)
-├── docs/
-│   ├── protocol.md         # protocole scientifique et hypothèses
-│   ├── experiment_log.md   # journal des décisions et des résultats
-│   ├── phase2_report.md    # rapport de l'analyse exploratoire (Phase 2)
-│   ├── phase3_report.md    # rapport du prétraitement (Phase 3)
-│   ├── phase4_report.md    # rapport du pipeline PyTorch (Phase 4)
-│   ├── phase5_report.md    # rapport de la baseline B01 (Phase 5)
-│   └── training_campaign.md  # inventaire et exécution de la campagne GPU (Phases 6 à 10)
-├── notebooks/              # notebooks numérotés par étape
-│   ├── 01_data_overview.ipynb                # exploration initiale (Phase 1)
-│   ├── 02_distributions_and_subjects.ipynb   # distributions, échelles, effet participant (Phase 2.1)
-│   ├── 03_frequency_analysis.ipynb           # spectres, cadence, filtres documentés (Phase 2.2)
-│   ├── 04_sensor_frame_consistency.ipynb     # repère commun accéléromètre / gyroscope (Phase 2.3)
-│   ├── 05_variable_dependencies.ipynb        # dépendances et score de cohésion des partitions (Phase 2.4)
-│   ├── 06_view_complementarity.ipynb         # complémentarité discriminante des vues (Phase 2.5)
-│   ├── 07_preprocessing.ipynb                # standardisation, encodage, contrôles de fuite (Phase 3)
-│   ├── 08_pipeline_checks.ipynb              # vérifications et smoke tests du pipeline PyTorch (Phase 4)
-│   ├── 09_colab_setup.ipynb                  # préparation et vérification d'une session Colab GPU (Phase 4)
-│   ├── 10_baselines.ipynb                    # baseline B01 : caractéristiques, grilles, sélection (Phase 5)
-│   └── 11_training_campaign_colab.ipynb      # campagne GPU automatique des Phases 6 à 10 (Colab)
+├── configs/standardization.json   # standardization parameters (fitted on the 16 training participants)
+├── data/                          # raw and processed data (not versioned, downloaded by the code)
+├── docs/                          # protocol, chronological log, phase reports (French)
+├── notebooks/                     # 01–10 data analysis, preprocessing, pipeline checks, baseline; 11–12 Colab campaign
 ├── results/
-│   ├── figures/            # figures retenues (versionnées)
-│   ├── tables/             # tableaux de résultats (versionnés)
-│   └── runs/               # sorties brutes par run (non versionnées, sur Google Drive)
-├── src/multiview_har/      # code réutilisable du projet
-└── tests/                  # tests automatiques (pytest)
+│   ├── figures/, tables/          # versioned results (Phases 2, 3, 5)
+│   └── runs/                      # per-run outputs and campaign exports (not versioned)
+├── src/multiview_har/             # package: data, splits, preprocessing, features, models, training, campaign
+├── tests/                         # pytest suite (data integrity, leakage checks, models, campaign)
+├── pyproject.toml
+├── requirements.txt               # pinned to the Colab versions
+└── requirements-dev.txt           # local tools (JupyterLab, pytest)
 ```
 
-## Installation locale (Windows, CPU)
+## Documentation
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pip install -e . --no-deps
-.\.venv\Scripts\python.exe -c "from multiview_har.data import download_uci_har; download_uci_har()"
-.\.venv\Scripts\python.exe -m pytest -v
-```
+Detailed documentation is written in French.
 
-`download_uci_har()` télécharge l'archive officielle dans `data/raw/`, vérifie ses empreintes SHA-256 (archive et archive interne) et extrait les fichiers. Un second appel ne retélécharge rien si les fichiers présents sont valides.
+| Document | Content |
+|---|---|
+| [docs/protocol.md](docs/protocol.md) | Problem, hypotheses H1–H7, split, VGS design, experiments, statistical analysis, threats to validity |
+| [docs/experiment_log.md](docs/experiment_log.md) | Chronological log of decisions and results |
+| [docs/phase2_report.md](docs/phase2_report.md) | Exploratory analysis |
+| [docs/phase3_report.md](docs/phase3_report.md) | Preprocessing and leakage checks |
+| [docs/phase4_report.md](docs/phase4_report.md) | PyTorch pipeline, CPU / GPU validation |
+| [docs/phase5_report.md](docs/phase5_report.md) | Baseline B01 |
+| [docs/training_campaign.md](docs/training_campaign.md) | Inventory and execution of the GPU campaign |
 
-### Données prétraitées
+## Limitations
 
-```powershell
-.\.venv\Scripts\python.exe -m multiview_har.preprocessing
-```
+- 30 participants of a single laboratory protocol, one smartphone model worn at the waist: results do not transfer as such to other devices, placements or populations.
+- 5 validation participants: validation scores vary strongly between participants (0.70 to 0.99 for B01), so small differences between models are not interpretable without the planned participant-level statistical analysis.
+- The same validation set serves for early stopping, hyperparameter selection and late-fusion weights; the official test set gives the unbiased estimate, once, at the end of the campaign.
 
-La commande standardise chaque variable avec les statistiques des 16 participants d'entraînement (paramètres : `configs/standardization.json`), encode les labels de 0 à 5 et écrit `data/processed/uci_har_standardized.npz` (entraînement, validation, test ; float32). Les empreintes SHA-256 attendues des tableaux sont listées dans `results/tables/phase3/processed_arrays.csv`.
+## Data license and citation
 
-### Pipeline PyTorch
+The dataset is **not redistributed** here: `download_uci_har()` downloads it from the UCI Machine Learning Repository and verifies its SHA-256 checksums. The UCI page distributes the dataset under the [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license; the README shipped with the dataset states that it is distributed as-is, that commercial use is prohibited and that publications using it must cite [1]. This project is non-commercial research and cites both references:
 
-`multiview_har.torch_data` (Dataset et DataLoader pour chaque entrée : `acc`, `gyro`, `early_fusion`, `two_views`, `body_acc`, `P01` à `P10`, en disposition `(B, 128, C)` ou `(B, C, 128)`), `multiview_har.training` (entraînement avec arrêt précoce sur le macro-F1 de validation, checkpoints, temps d'inférence), `multiview_har.metrics` et `multiview_har.tracking` (dossier de chaque run). Vérification rapide, sans résultat expérimental :
+1. D. Anguita, A. Ghio, L. Oneto, X. Parra and J. L. Reyes-Ortiz. *A Public Domain Dataset for Human Activity Recognition Using Smartphones.* 21st European Symposium on Artificial Neural Networks, Computational Intelligence and Machine Learning (ESANN 2013), Bruges, Belgium, 24–26 April 2013.
+2. J. Reyes-Ortiz, D. Anguita, A. Ghio, L. Oneto and X. Parra. *Human Activity Recognition Using Smartphones* [Dataset]. UCI Machine Learning Repository, 2013. https://doi.org/10.24432/C54S4K
 
-```powershell
-.\.venv\Scripts\python.exe -m multiview_har.smoke --device cpu
-```
+## Dependencies
 
-### Notebooks
-
-Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme kernel Jupyter. La seconde commande réexécute un notebook de haut en bas et régénère ses sorties (même commande pour les notebooks 02 à 07, qui écrivent aussi leurs figures et tables dans `results/figures/` et `results/tables/`) :
-
-```powershell
-.\.venv\Scripts\python.exe -m ipykernel install --user --name multiview-har --display-name "Python 3.12 (MultiView-HAR)"
-.\.venv\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks/01_data_overview.ipynb --ExecutePreprocessor.kernel_name=multiview-har
-```
-
-## Exécution sur Google Colab (GPU)
-
-Les entraînements sont exécutés sur Google Colab avec `notebooks/09_colab_setup.ipynb` : vérification du GPU, montage de Google Drive (dossier des runs désigné par `MULTIVIEW_HAR_RUNS`), récupération du dépôt privé par un jeton GitHub en lecture seule stocké dans les secrets Colab (`GITHUB_TOKEN`, jamais écrit ni affiché), régénération des données prétraitées avec contrôle des empreintes SHA-256, suite de tests et smoke test en CUDA. Procédure détaillée : `docs/phase4_report.md`, section 7. La campagne des Phases 6 à 10 (196 entraînements, reprise automatique, sauvegarde sur Google Drive) se lance avec `notebooks/11_training_campaign_colab.ipynb` : voir `docs/training_campaign.md`.
-
-Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà installé. Vérifier simplement les versions avec `python -m pytest tests/test_environment.py`.
-
-## Avancement
-
-| Phase | Contenu | Statut |
+| Package | Version | License |
 |---|---|---|
-| 0 | Initialisation | terminée |
-| 1 | Collecte et compréhension des données | terminée |
-| 2 | Analyse exploratoire | terminée |
-| 3 | Prétraitement et partitions | terminée |
-| 4 | Préparation PyTorch | terminée (validée sur GPU Colab) |
-| 5 | Baseline Machine Learning | terminée (validation) |
-| 6 | Architectures mono-vue (E01–E04) | préparée, exécution GPU en attente |
-| 7 | Early Fusion (E05–E06) | préparée, exécution GPU en attente |
-| 8 | Intermediate Fusion (E07–E08) | préparée, exécution GPU en attente |
-| 9 | Late Fusion (E09–E10) | préparée, dépend des expériences E01–E04 |
-| 10 | Étude du regroupement des variables (VGS) | préparée, exécution GPU en attente |
-| 11 | Benchmarking expérimental | à faire |
-| 12 | Analyse des résultats | à faire |
-| 13 | Documentation finale | à faire |
+| NumPy | 2.4.6 | BSD-3-Clause |
+| pandas | 2.2.3 | BSD-3-Clause |
+| scikit-learn | 1.6.1 | BSD-3-Clause |
+| Matplotlib | 3.10.0 | Matplotlib License (PSF-based) |
+| PyTorch | 2.14.1 | BSD-3-Clause (bundled components under their own licenses) |
+| JupyterLab, ipykernel (development) | 4.6.6, 7.4.0 | BSD-3-Clause |
+| pytest (development) | 9.2.0 | MIT |
 
-## Référence du dataset
+## AI assistance
 
-Davide Anguita, Alessandro Ghio, Luca Oneto, Xavier Parra et Jorge L. Reyes-Ortiz. *A Public Domain Dataset for Human Activity Recognition Using Smartphones.* 21st European Symposium on Artificial Neural Networks, Computational Intelligence and Machine Learning (ESANN 2013), Bruges, Belgique, 2013.
+The code, analyses and documentation were produced with the assistance of a generative AI coding tool, under the direction of the author, who defined the objectives and the protocol and validated the methodological choices and the results. All reported results come from real, reproducible executions (notebooks and tests); the chronological log records every decision.
 
-Selon le README du dataset, toute publication utilisant ces données doit citer la référence ci-dessus, et tout usage commercial est interdit.
+## License
+
+No license has been chosen for the code yet: until a `LICENSE` file is added, all rights are reserved. The dataset remains under the terms stated above.
