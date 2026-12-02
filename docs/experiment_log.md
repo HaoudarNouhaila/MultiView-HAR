@@ -263,3 +263,22 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Reproductibilité :** réexécution complète du notebook 07 (11,6 s) : sorties identiques, et paramètres, tables, figures et tableaux régénérés identiques aux versions enregistrées. Suite de tests : 79/79 réussis (66 existants et 13 nouveaux).
 - **Documentation :** `docs/phase3_report.md` créé ; protocole (sections 4 et 12) et README (statut, structure, commande de prétraitement, avancement) mis à jour.
 - **Transmis à la Phase 4 :** chargement par `load_processed` ou régénération par `python -m multiview_har.preprocessing`, avec vérification des empreintes ; permutation `(N, C, 128)` pour les CNN 1D ; entrées construites par `six_variables` et `partition_views` ; identifiants des participants conservés pour les analyses par participant.
+
+## 2026-12-02 — Phase 4.1–4.3 : pipeline PyTorch
+
+- **Branche Git :** `phase-4/pytorch-pipeline`, créée depuis `main`.
+- **Modules :** `reproducibility.py` (graines, déterminisme, générateur dédié au mélange), `metrics.py` (métriques du protocole, macro-F1 par participant), `tracking.py` (dossier et métadonnées de chaque run, racine configurable par `MULTIVIEW_HAR_RUNS`), `torch_data.py` (chargement vérifié par SHA-256, entrées des 15 configurations, `WindowDataset` en disposition `(128, C)` ou `(C, 128)`, `make_loaders` sans chargeur de test par défaut), `training.py` (`TrainingConfig`, entraînement avec arrêt précoce sur le macro-F1 de validation, restauration de la meilleure epoch, checkpoints, évaluation, test protégé par `allow_test`, temps d'inférence), `smoke.py` (mini-modèles et *smoke tests*, non expérimentaux).
+- **Appariement par graine :** le modèle est créé après `set_seed`, et l'ordre des batchs dépend d'un générateur initialisé par la graine : à graine égale, mêmes poids initiaux et mêmes batchs pour toutes les partitions (protocole, section 5.5).
+- **Tests :** `tests/test_pipeline.py` (16 tests). Corrections issues des tests : macro-F1 par participant moyenné sur les classes présentes chez le participant ; nom de dossier de run rendu unique en cas de création simultanée (suffixe), sans écrasement.
+
+## 2026-12-02 — Phase 4.4–4.5 : vérifications locales et préparation de Colab
+
+- **Notebook 08 (`notebooks/08_pipeline_checks.ipynb`, CPU) :** 15 tableaux conformes au manifeste de la Phase 3 ; batchs `(64, 128, C)` et `(64, C, 128)` pour les 15 entrées ; premier batch de validation identique aux tableaux ; même ordre de batchs et mêmes poids initiaux pour P02 et P05 à graine égale ; ordre différent pour une autre graine ; participants disjoints ; aucun chargeur de test ; gradients finis et non nuls pour un CNN 1D, un LSTM et un modèle à deux vues.
+- **Smoke test** (1 024 fenêtres d'entraînement, 512 de validation, 2 epochs, mini-modèles de 182 à 1 446 paramètres) : cinq cas exécutés, perte d'entraînement en baisse, historiques identiques pour deux exécutions de même graine ; valeurs identiques entre `python -m multiview_har.smoke` et le notebook. Macro-F1 de 0,08 à 0,26 : sans portée expérimentale.
+- **Colab (`notebooks/09_colab_setup.ipynb`) :** vérification du GPU et des versions ; dossier des runs sur Google Drive ; clonage du dépôt privé par un jeton GitHub en lecture seule stocké dans les secrets Colab et transmis par une fonction d'identification (ni écrit, ni placé dans l'URL, ni affiché ; mécanisme vérifié localement avec un jeton factice) ; installation sans dépendances ; régénération du prétraitement et contrôle des 15 empreintes ; suite de tests ; *smoke test* CUDA. **Exécution sur Colab à réaliser et à consigner.**
+
+## 2026-12-02 — Phase 4.6 : synthèse
+
+- **Tests :** 95/95 réussis (79 existants et 16 nouveaux). Notebook 08 réexécuté : sorties identiques, à l'exception de la durée mesurée.
+- **Documentation :** `docs/phase4_report.md` ; protocole (sections 7, 8, 11 et 12) ; README (statut, structure, pipeline, procédure Colab, avancement).
+- **Pour la Phase 5 :** même découpage et mêmes données vérifiées ; réutilisation de `descriptors.py`, `metrics.py` et `tracking.py` pour la baseline B01 ; choix sur la seule validation.

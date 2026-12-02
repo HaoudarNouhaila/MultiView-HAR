@@ -50,11 +50,22 @@ def environment_info(device: torch.device) -> dict:
 
 
 def create_run_directory(experiment_id: str, input_name: str, seed: int, root: Path | None = None) -> Path:
-    """New directory <root>/<experiment_id>/<experiment_id>_<input>_seed<seed>_<UTC time>."""
+    """New directory <root>/<experiment_id>/<experiment_id>_<input>_seed<seed>_<UTC time>[_<k>].
+
+    A suffix _1, _2, ... is added when a directory with the same name already exists (two runs started within
+    the resolution of the system clock); an existing run is never overwritten.
+    """
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    path = Path(root or runs_root()) / experiment_id / f"{experiment_id}_{input_name}_seed{seed}_{stamp}"
-    path.mkdir(parents=True, exist_ok=False)
-    return path
+    base = Path(root or runs_root()) / experiment_id / f"{experiment_id}_{input_name}_seed{seed}_{stamp}"
+    base.parent.mkdir(parents=True, exist_ok=True)
+    path, k = base, 0
+    while True:
+        try:
+            path.mkdir(exist_ok=False)
+            return path
+        except FileExistsError:
+            k += 1
+            path = base.with_name(f"{base.name}_{k}")
 
 
 def write_json(path: Path, content) -> None:

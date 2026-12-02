@@ -65,9 +65,8 @@ def test_classification_metrics_on_known_examples():
 def test_tracking_has_no_personal_metadata(tmp_path, monkeypatch):
     monkeypatch.setenv(RUNS_ENV_VARIABLE, str(tmp_path))
     assert runs_root() == tmp_path
-    first = create_run_directory("E00", "acc", 0)
-    second = create_run_directory("E00", "acc", 0)
-    assert first != second and first.parent == tmp_path / "E00"
+    created = [create_run_directory("E00", "acc", 0) for _ in range(20)]  # faster than the clock resolution
+    assert len(set(created)) == 20 and all(p.is_dir() and p.parent == tmp_path / "E00" for p in created)
     info = environment_info(torch.device("cpu"))
     assert {"python", "torch", "numpy", "device"} <= set(info)
     assert not {"node", "hostname", "user", "path"} & set(info)
