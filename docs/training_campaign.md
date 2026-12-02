@@ -1,6 +1,6 @@
 # Campagne d'entraînement des Phases 6 à 10
 
-> **Statut :** campagne préparée et vérifiée (tests, exécution à blanc locale) ; **expériences non exécutées**. Les Phases 6 à 10 ne seront considérées comme terminées qu'après l'exécution de `notebooks/11_training_campaign_colab.ipynb` sur GPU et l'analyse de ses résultats.
+> **Statut :** campagne **exécutée** sur Colab (Tesla T4, commit `b58a628`) : 196 entraînements et 6 fusions tardives terminés, archive vérifiée. Résultats de validation et vérifications : `docs/phase6_10_report.md`. Évaluation finale sur le test : Phase 11 (`notebooks/14_final_evaluation_colab.ipynb`, plan figé dans le protocole, section 9.1).
 
 ## 1. Inventaire
 

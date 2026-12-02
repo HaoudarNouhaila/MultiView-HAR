@@ -1,0 +1,13 @@
+architecture,analysis,statistic,p_value,detail
+cnn,"H6: Friedman, blocks = 3 seeds, 10 partitions",11.581818181818178,0.22825771742282577,chi-square p = 0.2379; Kendall W = 0.429
+cnn,H6: rank of P01 (1 = best),3.0,,P_val = P04
+cnn,H6: spread of partition means vs seed spread,0.004808016742623858,,std of the 10 means 0.0048; mean within-partition seed std 0.0061
+cnn,H7: Spearman S(P) vs mean validation macro-F1 (n = 10),0.6121212121212121,0.06673500881834216,exact permutation p-value (10! pairings)
+cnn,H7 exploratory: 9 mixed partitions,0.6,0.09679783950617284,exact permutation p-value (9! pairings)
+cnn,"Exploratory: aligned axes (P02, P06, P10) - other mixed",-0.0004060803759808884,0.9285714285714286,exact permutation over 84 splits
+lstm,"H6: Friedman, blocks = 3 seeds, 10 partitions",15.218181818181819,0.047599524004759954,chi-square p = 0.0851; Kendall W = 0.564
+lstm,H6: rank of P01 (1 = best),2.0,,P_val = P02
+lstm,H6: spread of partition means vs seed spread,0.020954340522306745,,std of the 10 means 0.0210; mean within-partition seed std 0.0174
+lstm,H7: Spearman S(P) vs mean validation macro-F1 (n = 10),-0.21212121212121213,0.5602761243386244,exact permutation p-value (10! pairings)
+lstm,H7 exploratory: 9 mixed partitions,-0.5333333333333333,0.14752535273368605,exact permutation p-value (9! pairings)
+lstm,"Exploratory: aligned axes (P02, P06, P10) - other mixed",0.0009338268132900174,0.9642857142857143,exact permutation over 84 splits
