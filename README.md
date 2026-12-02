@@ -145,7 +145,7 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 | 1 | Collecte et compréhension des données | terminée |
 | 2 | Analyse exploratoire | terminée |
 | 3 | Prétraitement et partitions | terminée |
-| 4 | Préparation PyTorch | terminée (vérification Colab : notebook 09) |
+| 4 | Préparation PyTorch | terminée (validée sur GPU Colab) |
 | 5 | Baseline Machine Learning | à faire |
 | 6 | Architectures mono-vue (E01–E04) | à faire |
 | 7 | Early Fusion (E05–E06) | à faire |

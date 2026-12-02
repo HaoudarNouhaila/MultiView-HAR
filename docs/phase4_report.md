@@ -1,6 +1,6 @@
 # Rapport de la Phase 4 — Pipeline PyTorch
 
-> **Statut :** pipeline implémenté et vérifié en local (CPU) puis sur Colab (GPU Tesla T4). La première exécution sur GPU a révélé un défaut de gestion des périphériques lors de l'évaluation d'un modèle rechargé, corrigé et couvert par des tests de non-régression (section 8) ; la réexécution de la version corrigée sur Colab conditionne la clôture de la phase. Aucune expérience officielle n'a été lancée ; les scores des *smoke tests* ne sont pas des résultats expérimentaux.
+> **Statut : phase validée.** Pipeline vérifié en local (CPU) et sur Colab (GPU Tesla T4). La première exécution sur GPU a révélé un défaut de gestion des périphériques lors de l'évaluation d'un modèle rechargé ; après correction et ajout de tests de non-régression (section 8), la réexécution complète sur GPU a réussi : 100 tests sur 100, sans test ignoré (section 7). Aucune expérience officielle n'a été lancée ; les scores des *smoke tests* ne sont pas des résultats expérimentaux.
 
 ## 1. Objectifs et sous-étapes
 
@@ -103,6 +103,20 @@ Signaux en float32, labels en int64 (0 à 5), participants en int64. `time_major
 
 **Analyse de l'échec.** Le test recharge le checkpoint dans un modèle créé sur le CPU, puis appelle `evaluate_split`, qui déterminait le périphérique à partir de `config.device` (`auto`, donc CUDA sur Colab) et y envoyait les données, sans déplacer le modèle. En local, `auto` désignant le CPU, le défaut restait invisible. Il s'agit d'un défaut du pipeline, et non du test : l'évaluation doit suivre le périphérique du modèle. La correction et les tests de non-régression sont décrits en section 8.
 
+**Réexécution complète après correction (commit `947e264`, notebook 09 corrigé, nouvel environnement d'exécution).**
+
+| Contrôle | Résultat |
+|---|---|
+| Matériel et versions | Tesla T4 (15 360 Mio), pilote NVIDIA 580.82.07, Python 3.13.16, PyTorch 2.14.1+cu130, CUDA 13.0, CUDA disponible |
+| Google Drive | monté ; runs écrits dans les dossiers `SMOKE-CNN`, `SMOKE-LSTM` et `SMOKE-TWO-VIEW` |
+| Accès au dépôt privé | URL du dépôt sans identifiant ; jeton absent de `.git/config` |
+| Tests d'environnement | 8/8 |
+| Reproductibilité du prétraitement | 15/15 empreintes SHA-256 identiques au manifeste local |
+| Suite de tests | **100 réussis**, aucun échec, aucun test ignoré (dont les trois combinaisons CUDA du rechargement entre périphériques) ; 44,8 s |
+| *Smoke test* CUDA | cinq cas réussis ; deux exécutions de même graine identiques sur GPU ; aucune interruption du notebook |
+
+Pertes d'entraînement du *smoke test* sur GPU (première → dernière epoch) : CNN `acc` 1,7110 → 1,6240 ; LSTM `gyro` 1,7859 → 1,7723 ; CNN `early_fusion` 1,7869 → 1,7546 ; deux vues `two_views` 1,7040 → 1,6083 ; deux vues `P02` 1,7273 → 1,6338. Ces valeurs coïncident, à la précision affichée (4 décimales), avec celles obtenues en local sur CPU ; l'égalité bit à bit entre CPU et GPU n'a pas été vérifiée et n'est pas attendue en général.
+
 ## 8. Résultats des tests et des smoke tests (local, CPU)
 
 - **Tests (après correction) :** 100 tests ; en local, 97 réussis et 3 ignorés faute de GPU (combinaisons CUDA du test de rechargement entre périphériques, exécutées sur Colab). `tests/test_pipeline.py` en compte 21 : graines et générateurs ; métriques sur des cas calculés à la main (macro-F1 = (0,8 + 2/3 + 4)/6) ; métadonnées sans information personnelle ; vues des 15 entrées ; dispositions et alignement ; absence de chargeur de test par défaut ; refus des participants partagés ; ordre des batchs identique entre partitions à graine égale ; détection d'un tableau modifié ; propagation avant et arrière (CNN, LSTM, deux vues) ; poids initiaux identiques à graine égale ; apprentissage d'un problème synthétique séparable (macro-F1 de validation > 0,9), sauvegarde et rechargement du checkpoint, reproductibilité de l'historique ; arrêt précoce et protection du test ; mesure du temps d'inférence ; chargement vérifié des données réelles pour toutes les entrées.
@@ -114,7 +128,7 @@ Signaux en float32, labels en int64 (0 à 5), participants en int64. `time_major
 ## 9. Limites et décisions pour la Phase 5
 
 **Limites.**
-- La version corrigée doit être réexécutée sur Colab (suite complète, y compris les combinaisons CUDA) avant le début de la Phase 5.
+- La validation sur GPU porte sur des mini-modèles et sur une session Colab ; la reproductibilité des entraînements réels sur GPU sera vérifiée sur les runs des Phases 6 à 10 (deux exécutions de même graine).
 - Le déterminisme sur GPU est demandé avec avertissements (`warn_only=True`) : une opération sans version déterministe serait signalée sans arrêt ; tout non-déterminisme résiduel sera documenté (protocole, section 7).
 - Un run interrompu sur Colab doit être relancé depuis le début (pas de reprise en cours d'entraînement) ; la durée des entraînements sur UCI HAR rend cette limite acceptable.
 - Les mini-modèles ne préjugent pas des architectures des Phases 6 à 10.
@@ -130,4 +144,4 @@ Signaux en float32, labels en int64 (0 à 5), participants en int64. `time_major
 - **Fichiers modifiés :** `docs/protocol.md` (sections 7, 8, 11 et 12), `docs/experiment_log.md`, `README.md` ; après la vérification sur Colab : `src/multiview_har/training.py` (règle des périphériques), `tests/test_pipeline.py` (non-régression), `notebooks/09_colab_setup.ipynb` (arrêt en cas d'échec).
 - **Reproductibilité :** historiques identiques pour deux exécutions de même graine ; mêmes résultats de *smoke test* entre la commande et le notebook ; seules les durées varient d'une exécution à l'autre.
 - **Confidentialité :** aucun jeton manipulé ni versionné ; métadonnées des runs sans nom de machine, nom d'utilisateur ni chemin absolu ; dossiers de runs (`results/runs/`) non versionnés.
-- **Publication :** dépôt privé, branche `main` uniquement ; le détail de l'audit est consigné dans le journal.
+- **Publication :** dépôt privé, branche `main` uniquement ; le détail de l'audit est consigné dans le journal. Version validée sur GPU : commit `947e264`.
