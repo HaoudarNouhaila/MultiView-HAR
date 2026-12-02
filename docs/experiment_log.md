@@ -335,3 +335,25 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **GitHub :** description « Multi-view deep learning for human activity recognition from multivariate inertial time series: CNN, LSTM, sensor fusion and variable grouping study. » ; topics `human-activity-recognition`, `multivariate-time-series`, `multi-view-learning`, `sensor-fusion`, `deep-learning`, `pytorch`, `cnn`, `lstm`, `machine-learning`, `reproducible-research` ; visibilité passée de privée à **publique**.
 - **Vérifications sans authentification :** page du dépôt (HTTP 200) ; API publique (`private: false`, licence MIT) ; README et figures accessibles ; `git ls-remote` anonyme ; rendu du README contrôlé dans un navigateur non connecté (sections, tableaux, formules, figures, trois schémas Mermaid).
 - **Statut scientifique :** Phases 6 à 10 en cours d'exécution sur Colab, aucun résultat rapporté ; test réservé à la Phase 11.
+
+## 2026-12-02 — Exécution de la campagne des Phases 6 à 10 (Colab, par l'autrice)
+
+- **Environnement :** commit `b58a628` ; Tesla T4 (15 360 Mio), Python 3.13.16, PyTorch 2.14.1+cu130, CUDA 13.0 ; suite complète sur GPU avant la campagne : 124 réussis en 63,88 s.
+- **Exécution :** 196 entraînements GPU et 6 fusions tardives, soit 202/202 exécutions terminées.
+- **Incident :** dernière cellule du notebook 11 arrêtée par `NameError: name 'campaign' is not defined` (objet créé dans une cellule antérieure, absent après une reprise de session) ; export réalisé avec le notebook 12 : 1 198 fichiers, 202 runs terminés, archive de 4,4 Mo (`results/runs/campaign_results_partial.zip`, non versionné ; malgré son nom, campagne complète). Cellule corrigée : elle reconstruit les tableaux à partir des seuls fichiers de la campagne.
+
+## 2026-12-02 — Phases 6 à 10 : vérification, résultats de validation et clôture
+
+- **Outil :** `src/multiview_har/campaign_analysis.py` (vérification, tableaux, statistiques de la VGS sur la validation, figures, décisions figées) ; tests statistiques ajoutés à `stats.py` (Wilcoxon exact, Holm, Friedman par permutation, Spearman exact, bootstrap, permutation exacte entre groupes), vérifiés contre SciPy.
+- **Vérification :** 10 contrôles réussis — exhaustivité (196 + 6), configurations, GPU unique (Tesla T4) et code commité, commit unique `b58a628`, paramètres, arrêt précoce et historiques, fichiers de métriques, alignement des prédictions de validation, sélection des hyperparamètres, recalcul des fusions tardives.
+- **Résultats de validation (moyenne sur 3 graines) :** E01 0,9222 ; E02 0,8233 ; E03 0,8568 ; E04 0,5663 ; E05 0,9132 ; E06 0,9026 ; E07 0,9301 ; E08 0,9058 ; E09 0,9298 ; E10 0,8989 ; VGS-CNN 0,9203 (P02) à 0,9364 (P04) ; VGS-LSTM 0,8525 (P07) à 0,9128 (P02) ; B01 0,9069.
+- **H7 (analyse préenregistrée sur la validation) :** Spearman entre $S(P)$ et le macro-F1 moyen : ρ = 0,61 (p exacte = 0,067, VGS-CNN) ; ρ = −0,21 (p = 0,56, VGS-LSTM) : association non significative, de signe différent selon l'architecture ; H7 non confirmée.
+- **H6 sur la validation (descriptif) :** Friedman, blocs = graines : p = 0,23 (VGS-CNN) et 0,048 (VGS-LSTM) par permutation ; P01 au 3ᵉ et au 2ᵉ rang. Le test confirmatoire est réalisé sur le test (Phase 11).
+- **Décision :** Phases 6 à 10 closes sur la validation ; rapport `docs/phase6_10_report.md` ; tableaux `results/tables/phase6_10/`, figures `results/figures/phase6_10/`.
+
+## 2026-12-02 — Phase 11 : plan figé avant tout accès au test
+
+- **Protocole :** section 9.1 ajoutée (modèles évalués, contrôles préalables, choix figés, test de Wilcoxon apparié par participant, familles H1–H4 et H6 avec correction de Holm, H7 sur la validation, coûts dans une même session, unicité de l'évaluation) ; historique mis à jour (section 12).
+- **Décisions figées :** `results/tables/phase11/frozen_selection.json` (SHA-256 `8e4dae75f5c190b33684b6e50cdde0777eaa98ed8cac00bb626073eacea5bb30`), produit à partir de la validation : meilleur mono-vue E01 / E03, meilleure fusion E07 / E08, $P_{val}$ P04 / P02, $P_{stat}$ P01, meilleur réseau VGS-CNN-P04, poids des fusions tardives, B01 ($C$ = 0,1).
+- **Outils :** `src/multiview_har/final_evaluation.py` (contrôles sur la validation, évaluation unique du test, coûts sur un même GPU et un même CPU, marqueur de fin) ; `src/multiview_har/final_analysis.py` (analyses du plan) ; `notebooks/14_final_evaluation_colab.ipynb` ; `tests/test_final_evaluation.py` (7 tests sur données synthétiques).
+- **Test :** aucune prédiction n'a été calculée sur le test officiel ; l'évaluation est réalisée sur Colab, où se trouvent les checkpoints, après la publication de ce plan.

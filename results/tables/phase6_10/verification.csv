@@ -1,0 +1,11 @@
+check,passed,detail
+executions completed,True,"196 trainings + 6 late fusions, all completed"
+"configurations (fixed settings, grid, seeds, stage)",True,196 runs as specified
+"environment (GPU, committed code)",True,"GPU ['Tesla T4'], no uncommitted change"
+same training code for every run,True,commits ['b58a628']; differing training code: none
+trainable parameters,True,"{'mono-cnn': 59654, 'mono-lstm': 51334, 'early-cnn-6ch': 60998, 'early-lstm-6ch': 52102, 'intermediate-cnn': 119302, 'intermediate-lstm': 102662, 'vgs-cnn': 143686, 'vgs-lstm': 85382}"
+early stopping and histories,True,best epoch = first maximum; patience 10; restored-model score equals the best epoch (max gap 1.1e-16)
+validation metrics files,True,summary = validation_metrics.json
+validation predictions (main runs),True,aligned with the local validation set; macro-F1 recomputed from the probabilities
+hyperparameter selection,True,"selected configuration = best search score (first in the grid on ties); main seeds 0, 1, 2"
+late fusion recomputed,True,"weights, weighted and simple-mean scores identical"
