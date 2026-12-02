@@ -85,7 +85,7 @@ Chaque hypothèse précise : l'énoncé testé, la justification a priori, les e
 - **Physique :** pour un vecteur fixe dans le repère terrestre (la gravité), sa projection dans le repère du téléphone évolue selon $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$. Une rotation autour de l'axe x modifie donc la gravité mesurée sur les axes y et z (et de même par permutation des axes).
 - **Conséquence :** les partitions P02, P06 et P10 (échange d'axes de même indice) regroupent une vitesse angulaire avec les deux axes d'accélération qu'elle fait varier — par exemple $\{a_y, a_z, g_x\}$.
 - **Question :** ces 3 partitions se distinguent-elles des 6 autres partitions mixtes ? Analyse **exploratoire** (3 contre 6 partitions, puissance très faible), présentée comme telle.
-- **Prérequis à vérifier en Phase 1 :** les axes de l'accéléromètre et du gyroscope sont exprimés dans le même repère du téléphone.
+- **Prérequis :** les axes de l'accéléromètre et du gyroscope sont exprimés dans le même repère du téléphone. **Vérifié en Phase 2.3 (2026-12-02)** : parmi les 48 permutations signées des axes du gyroscope, (−x, −y, −z) est la plus compatible avec $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$ (16 participants d'entraînement ; r = 0,302 après filtrage à 0,5 Hz ; meilleure pour 13 participants sur 16). L'ordre des axes est donc identique pour les deux capteurs ; seule la convention de signe de la vitesse angulaire est inversée, ce qui ne modifie pas le couplage exploité par P02, P06 et P10 (`notebooks/04_sensor_frame_consistency.ipynb`).
 
 ## 4. Données et découpage train / validation / test
 
@@ -222,3 +222,4 @@ Chaque run enregistre : identifiant d'expérience (et partition pour la VGS), co
 ## 12. Historique des modifications
 
 - **2026-12-02 (Phase 2.0) :** découpage train / validation par participants avancé de la Phase 3 au début de la Phase 2, afin que toutes les statistiques de l'analyse exploratoire, dont le score de cohésion (section 5.3), soient calculées sans les participants de validation. Sections modifiées : 4 (validation) et 5.3 (données).
+- **2026-12-02 (Phase 2.3) :** résultat de la vérification du repère commun aux deux capteurs ajouté à la section 3 (analyse exploratoire des groupes cinématiquement couplés).
