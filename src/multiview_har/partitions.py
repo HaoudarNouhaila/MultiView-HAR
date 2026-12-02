@@ -64,3 +64,12 @@ def between_view_score(dependence: np.ndarray, partition_id: str) -> float:
 def cohesion_table(dependence: np.ndarray) -> dict[str, float]:
     """S(P) for the 10 partitions."""
     return {pid: cohesion_score(dependence, pid) for pid in PARTITIONS}
+
+
+def partition_views(windows: np.ndarray, partition_id: str) -> tuple[np.ndarray, np.ndarray]:
+    """The two input views of a partition, from windows of the six variables (n_windows, n_timesteps, 6).
+
+    Output: two arrays of shape (n_windows, n_timesteps, 3), channels in increasing variable order.
+    """
+    view_1, view_2 = PARTITIONS[partition_id]
+    return windows[..., list(view_1)], windows[..., list(view_2)]
