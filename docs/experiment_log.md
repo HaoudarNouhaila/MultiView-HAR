@@ -293,3 +293,9 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Notebook Colab :** commandes exécutées par une fonction `run` qui lève une erreur en cas d'échec (arrêt de l'exécution complète) ; suppression des commandes `!` d'IPython, qui ne s'interrompaient pas ; erreur explicite si le *smoke test* n'est pas reproductible ; fonctionnement vérifié localement sur une commande réussie et une commande en échec.
 - **Résultats locaux :** 100 tests ; 97 réussis, 3 ignorés faute de GPU (combinaisons CUDA).
 - **Suite :** réexécuter la version corrigée sur Colab ; la Phase 5 ne commence qu'après une exécution entièrement réussie sur GPU.
+
+## 2026-12-02 — Phase 4.8 : validation finale sur GPU et clôture de la Phase 4
+
+- **Exécution complète du notebook 09 corrigé sur Colab (commit `947e264`, nouvel environnement d'exécution) :** Tesla T4 (15 360 Mio), pilote NVIDIA 580.82.07, Python 3.13.16, PyTorch 2.14.1+cu130, CUDA 13.0 ; Google Drive monté ; URL du dépôt sans identifiant, jeton absent de `.git/config` ; tests d'environnement 8/8 ; 15/15 empreintes du prétraitement identiques au manifeste local ; **suite complète : 100 réussis en 44,8 s, aucun échec, aucun test ignoré** (combinaisons CUDA comprises) ; toutes les cellules exécutées sans interruption.
+- **Smoke test CUDA :** cinq cas réussis, historiques identiques pour deux exécutions de même graine ; pertes d'entraînement : CNN `acc` 1,7110 → 1,6240 ; LSTM `gyro` 1,7859 → 1,7723 ; CNN `early_fusion` 1,7869 → 1,7546 ; `two_views` 1,7040 → 1,6083 ; `P02` 1,7273 → 1,6338 (identiques aux valeurs locales sur CPU à 4 décimales ; égalité bit à bit non vérifiée). Runs écrits sur Google Drive (`SMOKE-CNN`, `SMOKE-LSTM`, `SMOKE-TWO-VIEW`). Valeurs sans portée expérimentale.
+- **Décision :** Phase 4 validée sur CPU et GPU ; rapport (`docs/phase4_report.md`) et README mis à jour. Aucune expérience de la Phase 5 lancée.
