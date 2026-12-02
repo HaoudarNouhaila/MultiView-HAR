@@ -228,6 +228,7 @@ MultiView-HAR/
 │   └── runs/                      # per-run outputs and campaign exports (not versioned)
 ├── src/multiview_har/             # package: data, splits, preprocessing, features, models, training, campaign
 ├── tests/                         # pytest suite (data integrity, leakage checks, models, campaign)
+├── LICENSE                        # MIT License (original code)
 ├── pyproject.toml
 ├── requirements.txt               # pinned to the Colab versions
 └── requirements-dev.txt           # local tools (JupyterLab, pytest)
@@ -278,4 +279,7 @@ The code, analyses and documentation were produced with the assistance of a gene
 
 ## License
 
-No license has been chosen for the code yet: until a `LICENSE` file is added, all rights are reserved. The dataset remains under the terms stated above.
+- **Code:** the original code of this repository is released under the [MIT License](LICENSE).
+- **Dataset:** the UCI HAR dataset is **not** covered by the MIT License and is not redistributed here; its own terms apply (see [Data license and citation](#data-license-and-citation): attribution, and no commercial use according to the dataset README).
+- **Derived results:** the figures and tables in `results/` are computed from the dataset; reusing them requires crediting the dataset and respecting its terms.
+- **Third-party components:** the dependencies listed above remain under their own licenses and are not redistributed.
