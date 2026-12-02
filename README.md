@@ -4,15 +4,45 @@
 
 The project studies how two synchronized inertial sensors of a waist-mounted smartphone — an accelerometer and a gyroscope — should be combined to recognize the activity of people never seen during training. It compares 1D CNN and LSTM encoders, three fusion strategies (early, intermediate, late) and a **Variable Grouping Study (VGS)**: the 10 possible ways of splitting the six inertial variables into two views of three, including a grouping chosen from statistical dependencies alone.
 
-> **Status (2026-12-02).** Phases 1 to 10 are complete: data analysis, preprocessing, PyTorch pipeline, baseline **B01** and the GPU campaign of the deep-learning experiments (196 trainings and 6 late fusions, all verified). All results below are **validation** results. The plan of the final evaluation is frozen (protocol, section 9.1); **the official test set has not been evaluated yet** (Phase 11), so no hypothesis H1–H6 is considered tested.
+> **Status (2026-12-03).** All phases are complete. The deep-learning campaign (196 trainings and 6 late fusions) was verified, every decision was frozen on the validation set, and the official test set was evaluated **once** (Phase 11), followed by the pre-registered statistical analysis (Phase 12). Validation and test results are reported separately. The GPU inference timing planned in the protocol is deferred because the free Colab usage limit was reached; inference costs are compared on a common CPU.
 
 | Phase | Content | Status |
 |---|---|---|
 | 1–4 | Data audit, exploratory analysis, preprocessing, PyTorch pipeline (validated on CPU and on a Colab T4 GPU) | done |
-| 5 | Baseline B01 (statistical features + logistic regression / random forest) | done — validation results below |
-| 6–10 | CNN / LSTM mono-view models, early, intermediate and late fusion, Variable Grouping Study | done — validation results below |
-| 11 | Single evaluation on the official test set, statistical comparisons | plan frozen; evaluation pending |
-| 12–13 | Analysis of the research questions, final documentation | not started |
+| 5 | Baseline B01 (statistical features + logistic regression / random forest) | done |
+| 6–10 | CNN / LSTM mono-view models, early, intermediate and late fusion, Variable Grouping Study (GPU campaign) | done |
+| 11 | Single evaluation on the official test set (local CPU), inference costs on a common CPU | done; GPU inference timing deferred |
+| 12–13 | Statistical analysis of RQ1–RQ7, final documentation | done |
+
+## Key results
+
+Official test set: 9 participants never seen during training or model selection, evaluated **once** with every decision frozen beforehand on the validation set. Comparisons use paired exact Wilcoxon tests over the 9 participants, with Holm correction within each hypothesis family ([report](docs/phase11_12_report.md), in French).
+
+| Model | Test macro-F1 (mean ± std, 3 seeds) |
+|---|---|
+| **VGS-CNN-P04** — best network on the validation set | **0.954 ± 0.009** |
+| VGS-CNN-P01 — natural grouping by sensor | 0.944 ± 0.007 |
+| E09 — CNN, late fusion | 0.939 ± 0.005 |
+| B01 — logistic regression on 82 statistical features | 0.927 |
+| E07 — CNN, intermediate fusion | 0.927 ± 0.013 |
+| E01 — CNN, accelerometer only | 0.919 ± 0.008 |
+| E06 — LSTM, early fusion (best LSTM) | 0.908 ± 0.007 |
+| E02 — CNN, gyroscope only | 0.801 ± 0.003 |
+
+| Hypothesis | Outcome on the test set |
+|---|---|
+| H1 — accelerometer more discriminative than gyroscope | **confirmed** for the CNN and the LSTM (+0.11 and +0.28 macro-F1; 8/9 and 9/9 participants; Holm p = 0.008) |
+| H2 — fusion beats the best single view | not confirmed (CNN +0.013, LSTM +0.028; Holm p = 0.36 and 0.11) |
+| H3 — CNN and LSTM differ | **CNN better in 3 of 6 pairings** (accelerometer, gyroscope, VGS-P01; Holm p ≤ 0.047), higher mean in all 6 |
+| H4 — intermediate fusion is the best strategy | not confirmed; for the LSTM, early fusion is **significantly better** than intermediate fusion (Holm p = 0.047) |
+| H5 — performance / cost trade-offs | descriptive: LSTMs are slower than CNNs at CPU inference; the best multi-view models cost about twice the single-view ones |
+| H6 — the grouping of the variables matters | **confirmed for VGS-CNN** (Friedman over seeds, Holm p = 0.005; partitions from 0.920 to 0.954), not for VGS-LSTM (p = 0.31); $P_{val}$ is not significantly better than P01 |
+| H7 — statistical cohesion predicts performance | not confirmed (Spearman ρ = 0.61, p = 0.067 for VGS-CNN; ρ = −0.21, p = 0.56 for VGS-LSTM; pre-registered on the validation set) |
+
+- The orientation of gravity, carried by the accelerometer, is the decisive information: the gyroscope alone fails on static postures (test F1 of *sitting* 0.06 for the gyroscope LSTM).
+- 1D CNNs are more accurate and more stable across participants than LSTMs on 2.56-second windows.
+- How the six variables are split between the views changes the performance of VGS-CNN, but the statistical cohesion of a grouping does not indicate which grouping works best.
+- A linear model on 82 hand-crafted features (B01) is not significantly worse than the best network (participant-level difference +0.025, p = 0.30), with 498 parameters instead of 143,686.
 
 ## Research problem
 
@@ -155,7 +185,7 @@ The same procedure applies to every trained experiment, VGS partitions included:
 
 Details: [docs/training_campaign.md](docs/training_campaign.md); registry: [`experiments.py`](src/multiview_har/experiments.py); campaign engine (ordering, resumption, progress, cost estimate): [`campaign.py`](src/multiview_har/campaign.py).
 
-## Results so far
+## Detailed results
 
 ### Exploratory analysis (Phase 2, training participants only)
 
@@ -197,7 +227,7 @@ The main confusions are between the three walking activities; static postures ar
 | **CNN** | 0.922 ± 0.001 (E01) | 0.823 ± 0.015 (E02) | 0.913 ± 0.013 (E05) | 0.930 ± 0.005 (E07) | 0.930 ± 0.002 (E09) | 0.932 ± 0.003 | 0.936 ± 0.018 (P04) |
 | **LSTM** | 0.857 ± 0.037 (E03) | 0.566 ± 0.030 (E04) | 0.903 ± 0.009 (E06) | 0.906 ± 0.003 (E08) | 0.899 ± 0.010 (E10) | 0.912 ± 0.008 | 0.913 ± 0.005 (P02) |
 
-B01: 0.907. Observations on the validation set, not yet tested statistically:
+B01: 0.907. Observations on the validation set (descriptive; the statistical tests are made on the test set, below):
 
 - The accelerometer is far more informative than the gyroscope, whose errors concentrate on static postures (F1 of *sitting* 0.04 and of *laying* 0.28 for the gyroscope LSTM): without gravity, the gyroscope does not encode orientation.
 - The CNN scores higher than the LSTM in every pairing; across the VGS partitions, its scores also vary less between seeds (mean standard deviation 0.006 vs 0.017). All CNN models except the gyroscope-only one exceed B01.
@@ -211,11 +241,38 @@ B01: 0.907. Observations on the validation set, not yet tested statistically:
   <img src="results/figures/phase6_10/vgs_partitions_validation.png" alt="Validation macro-F1 of the 10 partitions and relation with the cohesion score" width="49%">
 </p>
 
-**Final evaluation (Phase 11).** All choices — checkpoints, late-fusion weights, best mono-view and fusion models, best partition $P_{val}$ (P04 for VGS-CNN, P02 for VGS-LSTM) — were frozen on the validation set ([`frozen_selection.json`](results/tables/phase11/frozen_selection.json)) together with the statistical plan before any access to the test set: paired exact Wilcoxon tests over the 9 test participants, Holm correction within each hypothesis family, Friedman test for H6. Because the free Colab GPU quota was exhausted, the evaluation runs on a local CPU with the same checkpoints and decisions; this adaptation was documented before any access to the test set (protocol, section 9.1): each checkpoint must reproduce its validation predictions on the CPU, and inference costs of all models are measured on that same CPU. The GPU inference measurement is deferred to an optional session. Test results will be added once the evaluation has run.
+### Final evaluation on the test set (Phases 11–12)
+
+**Procedure.** The 84 main-run checkpoints were reloaded without retraining. The free Colab GPU quota was exhausted, so the evaluation ran on a local CPU; this adaptation was published before any access to the test set (protocol, section 9.1). Before the test, each checkpoint had to reproduce its validation predictions on the CPU. A first run stopped there: probabilities of 10 LSTM runs differed from the GPU values by up to 3·10⁻³, above the pre-registered 10⁻⁴ tolerance, although every predicted class and every validation macro-F1 was identical. The criterion was amended to predicted classes, and the amendment was published before the second run. In that run, all 90 checks passed (84 runs and 6 late fusions; 0 changed prediction out of 150,948) and B01 reproduced its Phase 5 validation score exactly.
+
+Test macro-F1, mean ± standard deviation over 3 seeds (9 participants, 2,947 windows):
+
+| | Accelerometer | Gyroscope | Early fusion | Intermediate fusion | Late fusion | VGS, P01 | VGS, $P_{val}$ |
+|---|---|---|---|---|---|---|---|
+| **CNN** | 0.919 ± 0.008 | 0.801 ± 0.003 | 0.913 ± 0.016 | 0.927 ± 0.013 | 0.939 ± 0.005 | 0.944 ± 0.007 | 0.954 ± 0.009 (P04) |
+| **LSTM** | 0.861 ± 0.038 | 0.567 ± 0.019 | 0.908 ± 0.007 | 0.885 ± 0.014 | 0.887 ± 0.011 | 0.884 ± 0.014 | 0.894 ± 0.015 (P02) |
+
+B01: 0.927. The statistical tests are summarized in [Key results](#key-results) and detailed in `results/tables/phase12/comparisons.csv` and `vgs_statistics.csv`.
+
+- **Participants:** variability between participants dominates. The standard deviation of the per-participant macro-F1 ranges from 0.06 to 0.15, against 0.003 to 0.038 between seeds. Test participants 9 and 10 are the hardest for every model (mean macro-F1 0.72 and 0.70).
+- **Activities:** B01 has the best F1 on static postures (*sitting* 0.895, *standing* 0.907); every multi-view CNN exceeds it on the three walking activities (0.93 to 1.00, against 0.91 to 0.93 for B01).
+- **Inference cost (same CPU, same session, 4 threads, batch 256):**
+  - 0.11 to 0.14 ms per window for single-input networks;
+  - 0.21 to 0.28 ms for two-encoder and late-fusion models;
+  - 0.135 ms for B01, feature extraction included.
+- **GPU inference:** not measured in a controlled session, because the free Colab usage limit was reached. [`notebooks/14_gpu_inference_costs_colab.ipynb`](notebooks/14_gpu_inference_costs_colab.ipynb) can add it later; the timings recorded during the campaign (0.012 to 0.027 ms per window) are indicative only. Training times come from the campaign (same T4 GPU).
+
+<p align="center">
+  <img src="results/figures/phase11_12/test_macro_f1_experiments.png" alt="Test macro-F1 per seed for E01 to E10 and selected VGS models, with B01 as reference" width="98%">
+</p>
+<p align="center">
+  <img src="results/figures/phase11_12/test_macro_f1_per_participant.png" alt="Test macro-F1 per participant" width="49%">
+  <img src="results/figures/phase11_12/cost_vs_performance.png" alt="Test macro-F1 versus CPU inference time" width="49%">
+</p>
 
 ## Reproducing the experiments
 
-Tested environments: Windows 11, Python 3.12, CPU (development, tests, B01); Google Colab, Python 3.13, Tesla T4 (training).
+Tested environments: Windows 11, Python 3.12, CPU (development, tests, B01, final evaluation); Google Colab, Python 3.13, Tesla T4 (training).
 
 ```bash
 git clone https://github.com/HaoudarNouhaila/MultiView-HAR.git
@@ -250,7 +307,7 @@ MultiView-HAR/
 ├── docs/                          # protocol, chronological log, phase reports (French)
 ├── notebooks/                     # 01–10 data analysis, preprocessing, pipeline checks, baseline; 11, 12, 14 Colab
 ├── results/
-│   ├── figures/, tables/          # versioned results (Phases 2, 3, 5, 6–10; frozen decisions of Phase 11)
+│   ├── figures/, tables/          # versioned results (Phases 2, 3, 5, 6–10, 11–12)
 │   └── runs/                      # per-run outputs and campaign exports (not versioned)
 ├── src/multiview_har/             # package: data, splits, preprocessing, features, models, training, campaign
 ├── tests/                         # pytest suite (data integrity, leakage checks, models, campaign)
@@ -274,12 +331,15 @@ Detailed documentation is written in French.
 | [docs/phase5_report.md](docs/phase5_report.md) | Baseline B01 |
 | [docs/training_campaign.md](docs/training_campaign.md) | Inventory and execution of the GPU campaign |
 | [docs/phase6_10_report.md](docs/phase6_10_report.md) | Campaign verification and validation results of Phases 6–10 |
+| [docs/phase11_12_report.md](docs/phase11_12_report.md) | Final evaluation on the test set, statistical analysis, answers to RQ1–RQ7 |
 
 ## Limitations
 
 - 30 participants of a single laboratory protocol, one smartphone model worn at the waist: results do not transfer as such to other devices, placements or populations.
-- 5 validation participants: validation scores vary strongly between participants (0.70 to 0.99 for B01), so small differences between models are not interpretable without the planned participant-level statistical analysis.
-- The same validation set serves for early stopping, hyperparameter selection and late-fusion weights; the official test set gives the unbiased estimate, once, at the end of the campaign.
+- Statistical power: 9 test participants (smallest attainable p-value 0.0039) and 3 seeds. Effects of 0.01–0.02 macro-F1 cannot be detected, and a non-significant result does not show the absence of an effect.
+- Selection on a small validation set: 5 participants served for early stopping, hyperparameters, late-fusion weights and $P_{val}$. The rankings of the LSTM partitions differ between validation and test.
+- Capacity: multi-view models have up to 2.4 times more parameters than single-view ones; the effect of fusion is not separated from the effect of capacity.
+- Documented deviations, all decided before any access to the test set: final evaluation on CPU instead of GPU, reproduction check on predicted classes, GPU inference timing deferred.
 
 ## Data license and citation
 

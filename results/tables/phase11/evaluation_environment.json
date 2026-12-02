@@ -1,0 +1,21 @@
+{
+  "python": "3.12.5",
+  "torch": "2.14.1+cpu",
+  "numpy": "2.4.6",
+  "scikit_learn": "1.6.1",
+  "system": "Windows",
+  "device": "cpu",
+  "cpu_threads": 4,
+  "commit": "ea2942bd491cc68e4a14f268a64bbba4f3a8b750",
+  "uncommitted_changes": false,
+  "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+  "logical_cpus": 8,
+  "timing_threads": 4,
+  "evaluation_batch_size": 64,
+  "timing_batch_size": 256,
+  "frozen_selection_sha256": "5bbb2fd64a526cb624a1574b6fc2b5c5bdd4bd603798e1ac2ab41694dd1f6de1",
+  "b01_validation_macro_f1": 0.9069464945914487,
+  "b01_reproduced": true,
+  "checkpoints_checked": 90,
+  "test_windows": 2947
+}

@@ -1,0 +1,13 @@
+architecture,blocks,treatments,statistic,p_chi2,p_permutation,kendall_w,p_holm,significant,analysis,p_value,status
+cnn,3.0,10.0,19.654545454545442,0.02016820790850168,0.0023199768002319975,0.7279461279461275,0.004639953600463995,True,"H6: Friedman, blocks = 3 seeds (test)",,
+lstm,3.0,10.0,10.636363636363626,0.3014598498949135,0.3094869051309487,0.39393939393939353,0.3094869051309487,False,"H6: Friedman, blocks = 3 seeds (test)",,
+cnn,,,3.0,,,,,,H6 secondary: rank of P01 on the test set (1 = best),,descriptive
+cnn,,,0.6121212121212121,,,,,,H7: Spearman S(P) vs mean validation macro-F1 (pre-registered),0.06673500881834216,confirmatory
+cnn,,,0.07878787878787878,,,,,,H7: Spearman S(P) vs mean test macro-F1,0.8382264109347443,secondary
+cnn,,,16.59317406143345,,,,,,"Friedman, blocks = 9 participants (seed means)",0.046349536504634956,exploratory (Kendall W = 0.205)
+cnn,,,-0.00830688468475338,,,,,,"Aligned axes (P02, P06, P10) - other mixed partitions, test",0.34523809523809523,exploratory
+lstm,,,7.0,,,,,,H6 secondary: rank of P01 on the test set (1 = best),,descriptive
+lstm,,,-0.21212121212121213,,,,,,H7: Spearman S(P) vs mean validation macro-F1 (pre-registered),0.5602761243386244,confirmatory
+lstm,,,-0.40606060606060607,,,,,,H7: Spearman S(P) vs mean test macro-F1,0.24747078924162258,secondary
+lstm,,,18.939393939393938,,,,,,"Friedman, blocks = 9 participants (seed means)",0.018769812301876982,exploratory (Kendall W = 0.234)
+lstm,,,0.011070329256476885,,,,,,"Aligned axes (P02, P06, P10) - other mixed partitions, test",0.30952380952380953,exploratory
