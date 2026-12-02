@@ -234,3 +234,32 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 ## 2026-12-02 — Rapport de la Phase 2
 
 - **Fichier créé :** `docs/phase2_report.md` — méthodes, formules, résultats réellement obtenus, figures, interprétations, limites et implications pour les phases suivantes, rédigé à partir des sorties des notebooks 02 à 06.
+
+## 2026-12-02 — Création et publication du dépôt privé
+
+- **Dépôt :** `HaoudarNouhaila/MultiView-HAR`, visibilité privée, vérifiée avant et après la publication.
+- **Audit préalable :** 17 commits publiés, une seule identité (adresse « noreply ») ; aucun message comportant une mention d'outil ou une signature automatique ; aucune donnée personnelle, aucun secret ni chemin local dans les versions publiées ; 70 fichiers suivis, sans fichier de configuration d'assistant, sans données ni environnement virtuel ; exclusions de `.gitignore` actives ; 66 tests réussis.
+- **Publication :** seule la branche `main` (`20a4cee`) a été poussée ; les branches de phase et la sauvegarde de l'historique restent locales.
+
+## 2026-12-02 — Phase 3.1 : module de prétraitement et paramètres de standardisation
+
+- **Branche Git :** `phase-3/preprocessing`, créée depuis `main`.
+- **Décisions (protocole, section 4) :** standardisation par variable $z = (x - \mu_c)/\sigma_c$, avec $\mu_c$ et $\sigma_c$ (écart-type de population) calculés sur toutes les mesures des fenêtres des 16 participants d'entraînement, chaque fenêtre ayant le même poids, puis appliqués sans modification à la validation et au test ; aucun centrage par fenêtre ; stockage float32 ; labels encodés de 0 à 5 (identifiant officiel − 1) ; identifiants des participants conservés ; disposition `(N, 128, C)`. `body_acc` est traité de la même façon pour l'expérience complémentaire du protocole.
+- **Options rejetées :** absence de normalisation (vues mixtes d'échelles hétérogènes), normalisation par l'IQR (échelle relative du gyroscope multipliée par ≈ 3), centrage par fenêtre (perte de l'orientation), normalisation par participant (statistiques du test requises).
+- **Code :** `src/multiview_har/preprocessing.py` (`fit_standardizer`, `Standardizer`, `encode_labels`, `build_processed_dataset`, sauvegarde et chargement, empreintes SHA-256 des tableaux ; commande `python -m multiview_har.preprocessing`) ; `partition_views` ajoutée à `partitions.py`. Tests : `tests/test_preprocessing.py` (13 tests, dont l'invariance des paramètres à une modification massive des données de validation et de test, et l'absence de fenêtre partagée entre ensembles).
+- **Paramètres (versionnés dans `configs/standardization.json`) :** `total_acc` $\mu$ = 0,8073 / 0,0371 / 0,0922 *g*, $\sigma$ = 0,4209 / 0,3972 / 0,3366 *g* ; `body_gyro` $\mu$ = −0,0022 / −0,0003 / 0,0002 rad/s, $\sigma$ = 0,4112 / 0,3765 / 0,2388 rad/s ; `body_acc` $\sigma$ = 0,2017 / 0,1202 / 0,1024 *g*.
+
+## 2026-12-02 — Phase 3.2–3.3 : application, vérifications et absence de fuite (`notebooks/07_preprocessing.ipynb`)
+
+- **Ensembles produits (`data/processed/uci_har_standardized.npz`, non versionné, 47,6 Mo) :** entraînement 5 555 fenêtres (16 participants), validation 1 797 (5), test 2 947 (9) ; pour chacun, `acc`, `gyro`, `body_acc` en `(N, 128, 3)` float32, labels et participants `(N,)` int64. Empreintes SHA-256 des 15 tableaux : `results/tables/phase3/processed_arrays.csv` ; identiques entre la commande du module et le notebook (régénération déterministe).
+- **Résultats :** sur l'entraînement, moyennes standardisées de l'ordre de 10⁻¹¹ et écarts-types égaux à 1 ; erreur maximale de la transformation inverse en float32 : 5,7·10⁻⁸ *g* et 1,9·10⁻⁷ rad/s ; paramètres estimés sur les mesures uniques : écart des écarts-types de −0,5 % à +2,2 % (effet négligeable du chevauchement). Niveaux d'orientation conservés (relation affine vérifiée à 2,0·10⁻⁸ près ; médianes standardisées de LAYING : −1,74 / 1,87 / 1,52).
+- **Contrôle a posteriori sur la validation (paramètres déjà figés) :** moyennes standardisées entre −0,09 et +0,03, écarts-types de 0,93 à 1,27 pour les six variables des modèles. Aucune statistique calculée sur le test.
+- **Absence de fuite :** participants disjoints et conformes à la Phase 2.0 ; aucune moitié de fenêtre commune entre ensembles ; paramètres identiques à un recalcul sur les seuls participants d'entraînement ; empreinte des 24 fichiers bruts identique avant et après le traitement ; alignement des vues, labels et participants ; six classes présentes dans chaque ensemble.
+- **Structures pour les modèles :** mono-vue `(N, 128, 3)` ; fusion précoce `(N, 128, 6)` ; fusions intermédiaire et tardive et VGS : deux vues `(N, 128, 3)` (`partition_views`) ; disposition `(N, 6, 128)` pour les CNN 1D, à appliquer au chargement (Phase 4).
+- **Résultats enregistrés :** tables `standardization_parameters.csv`, `processed_arrays.csv`, `before_after_standardization.csv`, `posture_levels_standardized.csv`, `split_structure.csv` ; figures `standardization_before_after.png`, `posture_levels_after_standardization.png` (`results/*/phase3/`).
+
+## 2026-12-02 — Phase 3.4 : synthèse et clôture du prétraitement
+
+- **Reproductibilité :** réexécution complète du notebook 07 (11,6 s) : sorties identiques, et paramètres, tables, figures et tableaux régénérés identiques aux versions enregistrées. Suite de tests : 79/79 réussis (66 existants et 13 nouveaux).
+- **Documentation :** `docs/phase3_report.md` créé ; protocole (sections 4 et 12) et README (statut, structure, commande de prétraitement, avancement) mis à jour.
+- **Transmis à la Phase 4 :** chargement par `load_processed` ou régénération par `python -m multiview_har.preprocessing`, avec vérification des empreintes ; permutation `(N, C, 128)` pour les CNN 1D ; entrées construites par `six_variables` et `partition_views` ; identifiants des participants conservés pour les analyses par participant.

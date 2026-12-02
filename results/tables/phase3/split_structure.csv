@@ -1,0 +1,9 @@
+,train,validation,test
+windows,5555,1797,2947
+participants,16,5,9
+class 0 (WALKING),936,290,496
+class 1 (WALKING_UPSTAIRS),815,258,471
+class 2 (WALKING_DOWNSTAIRS),756,230,420
+class 3 (SITTING),966,320,491
+class 4 (STANDING),1017,357,532
+class 5 (LAYING),1065,342,537

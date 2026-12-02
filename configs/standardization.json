@@ -1,0 +1,73 @@
+{
+  "description": "Per-variable standardisation z = (x - mean) / std; mean and population std computed on all time samples of the windows of the training participants only (Phase 3).",
+  "validation_subjects": [
+    8,
+    14,
+    21,
+    25,
+    27
+  ],
+  "class_names": [
+    "WALKING",
+    "WALKING_UPSTAIRS",
+    "WALKING_DOWNSTAIRS",
+    "SITTING",
+    "STANDING",
+    "LAYING"
+  ],
+  "label_encoding": "class index = official activity id - 1",
+  "layout": "(n_windows, n_timesteps, n_channels), float32",
+  "views": {
+    "acc": {
+      "channels": [
+        "total_acc_x",
+        "total_acc_y",
+        "total_acc_z"
+      ],
+      "mean": [
+        0.8072995378648573,
+        0.03712640605091574,
+        0.0922301937549505
+      ],
+      "std": [
+        0.4209135624744065,
+        0.3971750550230336,
+        0.33655410789498724
+      ]
+    },
+    "gyro": {
+      "channels": [
+        "body_gyro_x",
+        "body_gyro_y",
+        "body_gyro_z"
+      ],
+      "mean": [
+        -0.0021952106493799265,
+        -0.000282168425258571,
+        0.00021280881174029647
+      ],
+      "std": [
+        0.41115538338165125,
+        0.37650017648440953,
+        0.23880427158758963
+      ]
+    },
+    "body_acc": {
+      "channels": [
+        "body_acc_x",
+        "body_acc_y",
+        "body_acc_z"
+      ],
+      "mean": [
+        -0.0006420117626876988,
+        -0.00029331663844517423,
+        -0.0004296523831633471
+      ],
+      "std": [
+        0.20167558207226075,
+        0.12020790103293869,
+        0.10242310442585835
+      ]
+    }
+  }
+}
