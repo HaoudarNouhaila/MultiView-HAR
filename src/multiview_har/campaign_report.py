@@ -42,9 +42,10 @@ MARKER = ".campaign_report"  # marks an output directory created by this module 
 COLORS = {"cnn": "#2a78d6", "lstm": "#eb6834"}
 
 
-def _campaign_path(name: str) -> PurePosixPath | None:
-    """Path of an exported file inside the campaign layout, or None if the file is not a light result file.
+def _campaign_path(name: str, checkpoints: bool = False) -> PurePosixPath | None:
+    """Path of an exported file inside the campaign layout, or None if the file is not kept.
 
+    Kept: light result files and, if `checkpoints` is True, the checkpoints of the main runs (final evaluation).
     The prefix before the first experiment identifier ('campaign/', a Drive folder name, ...) is removed.
     """
     parts = PurePosixPath(name.replace("\\", "/")).parts
@@ -55,32 +56,36 @@ def _campaign_path(name: str) -> PurePosixPath | None:
     for i, part in enumerate(parts):
         if part in EXPERIMENTS:
             relative = PurePosixPath(*parts[i:])
-            return relative if parts[-1] in RUN_FILES and len(relative.parts) >= 2 else None
+            kept = parts[-1] in RUN_FILES or (checkpoints and parts[-1] == "checkpoint_best.pt" and "main" in relative.parts)
+            return relative if kept and len(relative.parts) >= 2 else None
     return None
 
 
-def extract(source: Path, destination: Path) -> Path:
-    """Copy the light result files of `source` (zip or directory) into a fresh `destination` campaign directory."""
-    source, destination = Path(source), Path(destination)
-    if source.resolve().is_relative_to(destination.resolve()):
+def extract(source, destination: Path, checkpoints: bool = False) -> Path:
+    """Copy the kept files of `source` (a zip, a directory, or a list of them, e.g. a Google Drive download split
+    into several zips) into a fresh `destination` campaign directory."""
+    sources = [Path(s) for s in (source if isinstance(source, (list, tuple)) else [source])]
+    destination = Path(destination)
+    if any(s.resolve().is_relative_to(destination.resolve()) for s in sources):
         raise ValueError("the source must not be inside the destination directory")
     if destination.exists():
         shutil.rmtree(destination)
     destination.mkdir(parents=True)
-    if source.is_dir():
-        items = [(p.relative_to(source).as_posix(), p) for p in source.rglob("*") if p.is_file()]
-        for name, path in items:
-            target = _campaign_path(name)
-            if target is not None:
-                (destination / target).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(path, destination / target)
-    else:
-        with zipfile.ZipFile(source) as archive:
-            for name in archive.namelist():
-                target = _campaign_path(name)
-                if target is not None and not name.endswith("/"):
+    for source in sources:
+        if source.is_dir():
+            items = [(p.relative_to(source).as_posix(), p) for p in source.rglob("*") if p.is_file()]
+            for name, path in items:
+                target = _campaign_path(name, checkpoints)
+                if target is not None:
                     (destination / target).parent.mkdir(parents=True, exist_ok=True)
-                    (destination / target).write_bytes(archive.read(name))
+                    shutil.copyfile(path, destination / target)
+        else:
+            with zipfile.ZipFile(source) as archive:
+                for name in archive.namelist():
+                    target = _campaign_path(name, checkpoints)
+                    if target is not None and not name.endswith("/"):
+                        (destination / target).parent.mkdir(parents=True, exist_ok=True)
+                        (destination / target).write_bytes(archive.read(name))
     return destination
 
 

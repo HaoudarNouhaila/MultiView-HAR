@@ -1,20 +1,24 @@
 """Final evaluation on the official test set (Phase 11), run once with the decisions frozen beforehand.
 
-Plan: protocol, section 9.1. Decisions: results/tables/phase11/frozen_selection.json (validation set only).
+Plan: protocol, section 9.1, with its hardware adaptation (evaluation on the local CPU, checkpoints downloaded
+from Google Drive). Decisions: results/tables/phase11/frozen_selection.json (validation set only).
 Steps, in this order:
 1. checks on the validation set only: the frozen decisions match the campaign files, and every checkpoint, once
-   reloaded, reproduces the validation predictions of the campaign; any failure stops before the test set;
+   reloaded, reproduces the validation predictions of the campaign (`reproduction_check`: same classes except
+   numerically ambiguous windows); any failure stops before the test set;
 2. test predictions of the 84 main runs, of the late fusions with the frozen weights and of B01 (logistic
    regression refitted deterministically; its Phase 5 validation macro-F1 is checked first);
-3. inference cost of every model on the same GPU and the same CPU (fixed number of threads), in the same session.
+3. inference cost of every model on the same CPU (fixed number of threads), in the same session.
 The output directory can be written only once (completion marker); the archive <output>.zip gathers the results.
+The inference cost on a GPU is measured separately (`run_gpu_costs`, notebook 14), without labels or metrics.
 
-Usage (Colab, notebook 14):
-    python -m multiview_har.final_evaluation --campaign <campaign directory> --output <output directory>
+Usage (local CPU; the campaign folder downloaded from Google Drive, one or several zips, or a directory):
+    python -m multiview_har.final_evaluation --campaign results/runs/campaign-*.zip --output results/runs/phase11
 """
 
 import argparse
 import json
+import os
 import platform
 import shutil
 import time
@@ -25,6 +29,8 @@ import pandas as pd
 import torch
 
 from multiview_har.campaign_analysis import FROZEN_PATH, sha256
+from multiview_har.campaign_report import extract
+from multiview_har.data import PROJECT_ROOT
 from multiview_har.experiments import EXPERIMENTS
 from multiview_har.metrics import classification_metrics, per_subject_macro_f1
 from multiview_har.reproducibility import configure_determinism
@@ -37,7 +43,8 @@ IN_PROGRESS = ".in_progress"
 EVALUATION_BATCH = 64      # batch of the campaign evaluations (same numerical path as the stored predictions)
 BATCH_SIZE = 256           # timing batch (protocol, section 9.1)
 TIMING_REPEATS = 3
-PROBABILITY_TOLERANCE = 1e-4
+PROBABILITY_TOLERANCE = 1e-4  # maximum difference of the reproduced validation probabilities (CPU vs GPU)
+TIE_GAP = 1e-4                # a class change is accepted only for windows whose top-2 probabilities differ by <= TIE_GAP
 
 
 def _json(path: Path) -> dict:
@@ -87,6 +94,23 @@ def load_run_model(experiment_id: str, directory: Path, run: dict, device) -> to
     return model
 
 
+def reproduction_check(recomputed: np.ndarray, stored: np.ndarray) -> dict:
+    """Agreement between recomputed and stored validation probabilities (protocol, section 9.1, hardware adaptation).
+
+    float32 computations differ slightly between CPU and GPU; the check passes if the maximum probability difference
+    is at most PROBABILITY_TOLERANCE and every window whose predicted class changed was numerically ambiguous during
+    the campaign (gap between its two largest stored probabilities at most TIE_GAP).
+    """
+    top_two = np.sort(stored, axis=1)[:, -2:]
+    gap = top_two[:, 1] - top_two[:, 0]
+    changed = recomputed.argmax(axis=1) != stored.argmax(axis=1)
+    difference = float(np.abs(recomputed - stored).max())
+    return {"windows_with_different_class": int(changed.sum()),
+            "max_gap_of_changed_windows": float(gap[changed].max()) if changed.any() else 0.0,
+            "max_probability_difference": difference,
+            "passed": bool(difference <= PROBABILITY_TOLERANCE and (gap[changed] <= TIE_GAP).all())}
+
+
 def check_checkpoints(frozen: dict, root: Path, arrays: dict, device) -> pd.DataFrame:
     """Reload every checkpoint and compare its validation predictions with those of the campaign."""
     rows = []
@@ -95,11 +119,11 @@ def check_checkpoints(frozen: dict, root: Path, arrays: dict, device) -> pd.Data
         model = load_run_model(experiment_id, directory, run, device)
         result = evaluate_split(model, arrays, _config(experiment_id, seed), "validation", device=device)
         stored = np.load(directory / "validation_predictions.npz")
-        rows.append({"run": run["run"], "same_predicted_classes": float(np.mean(result["predictions"] == stored["probabilities"].argmax(axis=1))),
-                     "max_probability_difference": float(np.abs(result["probabilities"] - stored["probabilities"]).max()),
-                     "validation_macro_f1": result["metrics"]["macro_f1"], "campaign_validation_macro_f1": run["validation_macro_f1"]})
+        rows.append({"run": run["run"], **reproduction_check(result["probabilities"], stored["probabilities"]),
+                     "validation_macro_f1": result["metrics"]["macro_f1"],
+                     "campaign_validation_macro_f1": run["validation_macro_f1"]})
     table = pd.DataFrame(rows)
-    table["passed"] = (table["same_predicted_classes"] == 1.0) & (table["max_probability_difference"] <= PROBABILITY_TOLERANCE)
+    table.insert(len(table.columns) - 1, "passed", table.pop("passed"))
     return table
 
 
@@ -271,7 +295,8 @@ def run_final_evaluation(campaign_root: Path, output: Path, device: str = "cuda"
     costs = measure_costs(frozen, root, arrays, devices, threads, b01_model if b01_reproduced else None, repeats)
     costs.to_csv(output / "inference_costs.csv", index=False)
 
-    environment = {**environment_info(torch.device(device)), **git_state(), "cpu": _cpu_name(), "timing_threads": threads,
+    environment = {**environment_info(torch.device(device)), **git_state(), "cpu": _cpu_name(),
+                   "logical_cpus": os.cpu_count(), "timing_threads": threads,
                    "evaluation_batch_size": EVALUATION_BATCH, "timing_batch_size": BATCH_SIZE,
                    "frozen_selection_sha256": sha256(frozen_path) if frozen_from_file else None,
                    "b01_validation_macro_f1": b01_validation, "b01_reproduced": b01_reproduced,
@@ -283,14 +308,58 @@ def run_final_evaluation(campaign_root: Path, output: Path, device: str = "cuda"
     return {"runs": runs, "costs": costs, "checkpoints": checkpoints, "environment": environment, "archive": archive}
 
 
+def prepare_campaign(sources, work: Path) -> Path:
+    """Campaign directory with the light files and the main-run checkpoints, from a Google Drive download (one or
+    several zips) or from a directory."""
+    sources = [Path(s) for s in sources]
+    if len(sources) == 1 and sources[0].is_dir() and any(sources[0].glob("*/main/seed*/checkpoint_best.pt")):
+        return sources[0]
+    return extract(sources, work, checkpoints=True)
+
+
+def run_gpu_costs(campaign_root: Path, output: Path, frozen_path: Path = FROZEN_PATH, arrays: dict | None = None,
+                  repeats: int = TIMING_REPEATS) -> pd.DataFrame:
+    """Inference time of every trained experiment on the GPU of the session, separately from the test evaluation:
+    only the input windows are used (no label, no metric)."""
+    if not torch.cuda.is_available():
+        raise RuntimeError("a CUDA GPU is required")
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    frozen = _json(frozen_path)
+    if arrays is None:
+        from multiview_har.torch_data import load_verified_arrays
+        arrays = load_verified_arrays()
+    inputs = {k: v for k, v in arrays.items() if not k.endswith(("_labels",))}
+    inputs["test_labels"] = np.zeros(len(arrays["test_labels"]), dtype=np.int64)  # placeholder: labels never read
+    costs = measure_costs(frozen, Path(campaign_root), inputs, ["cuda"], threads=torch.get_num_threads(), repeats=repeats)
+    costs.to_csv(output / "gpu_inference_costs.csv", index=False)
+    write_json(output / "gpu_environment.json", {**environment_info(torch.device("cuda")), **git_state(),
+                                                  "timing_batch_size": BATCH_SIZE})
+    return costs
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--campaign", type=Path, required=True, help="campaign directory with the checkpoints")
-    parser.add_argument("--output", type=Path, required=True, help="output directory (written once)")
-    parser.add_argument("--device", default="cuda")
-    parser.add_argument("--threads", type=int, default=2, help="CPU threads for the timings")
+    parser.add_argument("--campaign", type=Path, nargs="+", required=True,
+                        help="campaign folder downloaded from Google Drive: zip file(s) or directory")
+    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "results" / "runs" / "phase11",
+                        help="output directory (written once)")
+    parser.add_argument("--work", type=Path, default=PROJECT_ROOT / "results" / "runs" / "campaign_checkpoints",
+                        help="extracted campaign with the main-run checkpoints (not versioned)")
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--threads", type=int, default=4, help="CPU threads (evaluation and timings)")
+    parser.add_argument("--gpu-costs-only", action="store_true", help="only measure the inference time on the GPU")
     args = parser.parse_args()
-    result = run_final_evaluation(args.campaign, args.output, args.device, args.threads)
+    root = prepare_campaign(args.campaign, args.work)
+    if args.gpu_costs_only:
+        print(run_gpu_costs(root, args.output).round(4).to_string(index=False))
+        return
+    torch.set_num_threads(args.threads)
+    result = run_final_evaluation(root, args.output, args.device, args.threads)
+    checks = result["checkpoints"]
+    print(f"checkpoints reproducing the validation predictions: {int(checks['passed'].sum())}/{len(checks)}; "
+          f"windows with a different class: {int(checks['windows_with_different_class'].sum())}; "
+          f"max probability difference: {checks['max_probability_difference'].max():.2e}")
     print(result["runs"].groupby("experiment", sort=False)["macro_f1"].agg(["mean", "std"]).round(4).to_string())
     print("archive:", result["archive"])
 

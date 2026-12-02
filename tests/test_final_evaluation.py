@@ -4,6 +4,7 @@ analysis (Phase 12), on synthetic data (the real test set is never used by the t
 import copy
 import itertools
 import json
+import shutil
 
 import numpy as np
 import pandas as pd
@@ -13,7 +14,7 @@ from scipy import stats as scipy_stats
 from multiview_har.campaign import Campaign
 from multiview_har.campaign_analysis import experiment_summary, frozen_selection, verify_campaign
 from multiview_har.final_analysis import analyse as final_analysis
-from multiview_har.final_evaluation import MARKER, fit_b01, run_final_evaluation
+from multiview_har.final_evaluation import MARKER, fit_b01, prepare_campaign, reproduction_check, run_final_evaluation
 from multiview_har.stats import (bootstrap_mean_ci, friedman_test, holm, permutation_mean_difference, spearman_exact,
                                  wilcoxon_signed_rank_exact)
 
@@ -56,6 +57,26 @@ def test_spearman_exact_by_brute_force_and_holm():
     assert low < 4.5 < high
 
 
+def test_reproduction_check_accepts_only_numerical_differences():
+    rng = np.random.default_rng(5)
+    stored = rng.dirichlet(np.ones(6), size=200)
+    assert reproduction_check(stored, stored) == {"windows_with_different_class": 0, "max_gap_of_changed_windows": 0.0,
+                                                  "max_probability_difference": 0.0, "passed": True}
+    assert reproduction_check(stored + 1e-6, stored)["passed"]                  # CPU / GPU rounding
+    tie = stored.copy()
+    tie[0] = [0.4, 0.4 - 1e-5, 0.1, 0.05, 0.03, 0.02 + 1e-5]                     # ambiguous window in the campaign
+    recomputed = tie.copy()
+    recomputed[0, :2] = [0.4 - 1e-5, 0.4]                                        # class changes by 2e-5
+    result = reproduction_check(recomputed, tie)
+    assert result["passed"] and result["windows_with_different_class"] == 1
+    clear = stored.copy()
+    clear[1] = [0.7, 0.1, 0.1, 0.05, 0.03, 0.02]
+    flipped = clear.copy()
+    flipped[1, :2] = [0.1, 0.7]
+    assert not reproduction_check(flipped, clear)["passed"]                     # real disagreement
+    assert not reproduction_check(stored + 1e-3, stored)["passed"]              # beyond the tolerance
+
+
 # --- Campaign analysis, final evaluation and final analysis ---------------------------------------------
 
 
@@ -71,9 +92,12 @@ def evaluated(tmp_path_factory):
     frozen = frozen_selection(campaign, summary)
     _, score, _ = fit_b01(frozen, arrays)
     frozen["b01"]["validation_macro_f1"] = score  # synthetic data: B01 reference of this data set
-    result = run_final_evaluation(base / "campaign", base / "phase11", device="cpu", threads=1, arrays=arrays,
-                                  frozen=frozen, repeats=1)
-    return {"base": base, "arrays": arrays, "campaign": campaign, "summary": summary, "frozen": frozen, "result": result}
+    # Google Drive download of the campaign folder (zip with a 'campaign/' prefix), as for the real evaluation
+    drive_zip = shutil.make_archive(str(base / "campaign-drive"), "zip", root_dir=base, base_dir="campaign")
+    root = prepare_campaign([drive_zip], base / "campaign_checkpoints")
+    result = run_final_evaluation(root, base / "phase11", device="cpu", threads=1, arrays=arrays, frozen=frozen, repeats=1)
+    return {"base": base, "arrays": arrays, "campaign": campaign, "summary": summary, "frozen": frozen, "result": result,
+            "root": root}
 
 
 def test_campaign_verification_passes_on_a_consistent_campaign(evaluated):
@@ -90,6 +114,10 @@ def test_final_evaluation_runs_once_after_validation_checks(evaluated):
     base, result = evaluated["base"], evaluated["result"]
     assert (base / "phase11" / MARKER).exists() and (base / "phase11.zip").exists()
     assert result["checkpoints"]["passed"].all() and len(result["checkpoints"]) == 6
+    assert (result["checkpoints"]["windows_with_different_class"] == 0).all()        # same hardware: identical
+    root = evaluated["root"]
+    assert len(list(root.glob("*/main/seed*/checkpoint_best.pt"))) == 6               # main runs only
+    assert not list(root.glob("*/search/*/checkpoint_best.pt"))
     runs = result["runs"]
     assert sorted(runs["experiment"].unique()) == ["B01", "E01", "E02", "E09"]
     assert (runs.groupby("experiment").size().drop("B01") == 3).all()
@@ -99,7 +127,7 @@ def test_final_evaluation_runs_once_after_validation_checks(evaluated):
     costs = result["costs"].set_index("experiment")["milliseconds_per_window"]
     assert costs["E09"] == pytest.approx(costs["E01"] + costs["E02"]) and costs["B01"] > 0
     with pytest.raises(RuntimeError, match="only once"):
-        run_final_evaluation(base / "campaign", base / "phase11", device="cpu", arrays=evaluated["arrays"],
+        run_final_evaluation(evaluated["root"], base / "phase11", device="cpu", arrays=evaluated["arrays"],
                              frozen=evaluated["frozen"])
 
 
