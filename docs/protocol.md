@@ -228,6 +228,29 @@ Expériences complémentaires envisagées : vue `body_acc` à la place de `total
 - La méthode de comparaison (par exemple une comparaison appariée par participant de test) sera choisie **avant** d'examiner les résultats sur le test. Pour la VGS, voir section 5.5.
 - La VGS multiplie les comparaisons (10 partitions × 2 architectures) : les analyses confirmatoires sont limitées à celles annoncées en 5.5, les autres sont présentées comme exploratoires.
 
+### 9.1 Plan de l'évaluation finale et de l'analyse statistique (figé le 2026-12-02, avant tout accès au test)
+
+Rédigé après la campagne des Phases 6 à 10 et avant toute prédiction sur le test. Les choix qui dépendent de la validation sont enregistrés dans `results/tables/phase11/frozen_selection.json`, produit par `src/multiview_har/campaign_analysis.py` à partir des seuls résultats de validation.
+
+- **Modèles évalués, une seule fois :** les 84 runs principaux (28 expériences entraînées × graines 0, 1 et 2), chacun avec le checkpoint de sa meilleure epoch de validation, sans réentraînement ; E09 et E10 avec le poids $w$ de chaque graine fixé sur la validation (la moyenne simple est également rapportée) ; B01 = régression logistique ($C$ = 0,1) réajustée sur les 16 participants d'entraînement (procédure déterministe), dont le macro-F1 de validation de la Phase 5 (0,9069) doit être retrouvé avant toute prédiction sur le test.
+- **Contrôles préalables, arrêt en cas d'échec :** correspondance entre le fichier figé et les runs (configuration retenue, meilleure epoch, empreinte SHA-256 des prédictions de validation, poids de fusion) ; chaque checkpoint rechargé reproduit les classes prédites sur la validation lors de la campagne. Tous les contrôles portent sur la validation et précèdent la première prédiction sur le test.
+- **Choix figés sur la validation (moyenne des 3 graines) :** meilleur mono-vue E01 (CNN) et E03 (LSTM) ; meilleure fusion E07 (CNN) et E08 (LSTM) ; $P_{val}$ = P04 (VGS-CNN) et P02 (VGS-LSTM) ; $P_{stat}$ = P01 ; meilleur réseau VGS-CNN-P04.
+- **Mesures :** macro-F1 (principal), accuracy, macro-précision, macro-rappel, F1 par activité et matrice de confusion, pour chaque run sur les 2 947 fenêtres du test ; macro-F1 par participant de test (9).
+- **Agrégation et unité d'analyse :** performance d'une expérience = moyenne ± écart-type, sur les 3 graines, du macro-F1 de test. Les comparaisons sont appariées par **participant de test** : pour chaque expérience, macro-F1 de chaque participant moyenné sur les 3 graines (9 valeurs).
+- **Test apparié :** test des rangs signés de Wilcoxon, exact et bilatéral, sur les 9 différences par participant (différences nulles écartées). Estimation associée : différence moyenne, intervalle bootstrap à 95 % (10 000 rééchantillonnages des participants, graine 0) et nombre de participants en faveur de chaque modèle. Avec 9 participants, la plus petite p-valeur atteignable est 2/512 ≈ 0,0039.
+- **Familles de comparaisons confirmatoires, correction de Holm dans chaque famille (α = 0,05) :** une différence n'est dite significative que si sa p-valeur corrigée est inférieure à 0,05.
+  - H1 : E01 vs E02 ; E03 vs E04 (2 comparaisons).
+  - H2 : E07 vs E01 ; E08 vs E03 — meilleure fusion contre meilleur mono-vue, choisis sur la validation (2).
+  - H3 : E01 vs E03 ; E02 vs E04 ; E05 vs E06 ; E07 vs E08 ; E09 vs E10 ; VGS-CNN-P01 vs VGS-LSTM-P01 (6).
+  - H4 : E07 vs E05 ; E07 vs E09 ; E08 vs E06 ; E08 vs E10 (4).
+  - H6 (principal) : test de Friedman sur le macro-F1 de test des 10 partitions, blocs = graines (n = 3), p-valeur par permutation (100 000 permutations intra-bloc, graine 0 ; p du khi-deux rapportée), W de Kendall ; une analyse par architecture (2, Holm). Le même test sur la validation est rapporté en Phase 10 à titre descriptif. H6 (secondaire) : $P_{val}$ vs P01 par architecture (Wilcoxon, 2, Holm) ; rang de P01 (descriptif).
+  - H7 : corrélation de Spearman entre $S(P)$ et le macro-F1 moyen de **validation** (n = 10, p-valeur exacte), analyse préenregistrée de la section 5.5, réalisée en Phase 10 ; la même corrélation avec le macro-F1 de test est rapportée à titre secondaire.
+  - H5 : analyse descriptive des coûts, sans test.
+  - Comparaison secondaire, hors familles : meilleur réseau (VGS-CNN-P04) vs B01 (Wilcoxon).
+  - Exploratoire, sans correction et présenté comme tel : partitions à axes alignés contre les autres partitions mixtes ; Friedman avec les participants comme blocs ; F1 par activité (statiques / dynamiques) ; variabilité entre participants et entre graines.
+- **Coûts (RQ5, H5), dans une même session Colab :** inférence de chaque expérience entraînée (checkpoint de la graine 0) sur le même GPU et sur le même CPU (nombre de threads fixé et enregistré), batch de 256, fenêtres du test, médiane de 3 passages après un passage d'échauffement ; B01 sur le même CPU, calcul des 82 caractéristiques compris (les réseaux reçoivent la fenêtre déjà standardisée, opération négligeable non chronométrée) ; fusion tardive = somme des deux modèles. Entraînement : durées de la campagne (même GPU T4) pour les réseaux ; B01 : CPU local (Phase 5), non comparé directement.
+- **Unicité de l'évaluation :** le dossier de résultats de la Phase 11 ne peut être écrit qu'une fois (marqueur de fin) ; aucune réévaluation sélective ; toute anomalie est documentée dans le journal.
+
 ## 10. Menaces à la validité
 
 - **Validité interne :** confusion entre effet de la fusion et effet de la capacité ; budgets d'optimisation inégaux ; fuite de données entre découpages ; pour la VGS, hyperparamètres favorisant une partition et confusion entre effet du regroupement et effet d'échelle (normalisation).
@@ -250,3 +273,4 @@ Chaque run enregistre : identifiant d'expérience (et partition pour la VGS), co
 - **2026-12-02 (Phase 4) :** implémentation de l'entraînement, des métriques et de la traçabilité des runs décrite (sections 7, 8 et 11), sans modification des choix scientifiques.
 - **2026-12-02 (Phase 5.0) :** spécification de B01 fixée avant tout entraînement (section 6).
 - **2026-12-02 (préparation des Phases 6 à 10, avant tout entraînement) :** architectures (sections 5.2 et 6), optimisation, recherche d'hyperparamètres, graines et fusion tardive (section 7), politique d'hyperparamètres de la VGS — option (a) — et budget (section 5.4), comparabilité des coûts entre CPU et GPU (section 8). Énoncés des hypothèses inchangés.
+- **2026-12-02 (après la campagne des Phases 6 à 10, avant tout accès au test) :** plan de l'évaluation finale et de l'analyse statistique ajouté (section 9.1) : modèles évalués, contrôles préalables, choix figés sur la validation (`results/tables/phase11/frozen_selection.json`), test apparié par participant, familles de comparaisons et correction de Holm, mesure des coûts. Choix du test de H6 précisé (section 5.5 : Friedman, blocs = graines, sur le test). Énoncés des hypothèses inchangés.

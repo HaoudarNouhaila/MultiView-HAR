@@ -4,14 +4,14 @@
 
 The project studies how two synchronized inertial sensors of a waist-mounted smartphone — an accelerometer and a gyroscope — should be combined to recognize the activity of people never seen during training. It compares 1D CNN and LSTM encoders, three fusion strategies (early, intermediate, late) and a **Variable Grouping Study (VGS)**: the 10 possible ways of splitting the six inertial variables into two views of three, including a grouping chosen from statistical dependencies alone.
 
-> **Status (2026-12-02).** Data analysis, preprocessing, the PyTorch pipeline and the machine-learning baseline **B01** are complete. The deep-learning experiments of Phases 6 to 10 (196 trainings) are implemented and tested; **their GPU campaign is in progress and no result is reported yet.** All results below are **validation** results; the official test set is reserved for a single final evaluation (Phase 11).
+> **Status (2026-12-02).** Phases 1 to 10 are complete: data analysis, preprocessing, PyTorch pipeline, baseline **B01** and the GPU campaign of the deep-learning experiments (196 trainings and 6 late fusions, all verified). All results below are **validation** results. The plan of the final evaluation is frozen (protocol, section 9.1); **the official test set has not been evaluated yet** (Phase 11), so no hypothesis H1–H6 is considered tested.
 
 | Phase | Content | Status |
 |---|---|---|
 | 1–4 | Data audit, exploratory analysis, preprocessing, PyTorch pipeline (validated on CPU and on a Colab T4 GPU) | done |
 | 5 | Baseline B01 (statistical features + logistic regression / random forest) | done — validation results below |
-| 6–10 | CNN / LSTM mono-view models, early, intermediate and late fusion, Variable Grouping Study | implemented and tested; **GPU campaign in progress** |
-| 11 | Single evaluation on the official test set, statistical comparisons | not started |
+| 6–10 | CNN / LSTM mono-view models, early, intermediate and late fusion, Variable Grouping Study | done — validation results below |
+| 11 | Single evaluation on the official test set, statistical comparisons | plan frozen; evaluation pending |
 | 12–13 | Analysis of the research questions, final documentation | not started |
 
 ## Research problem
@@ -188,9 +188,30 @@ Descriptive findings that motivated the hypotheses; they do not replace the expe
 
 The main confusions are between the three walking activities; static postures are well separated. These observations are **consistent with** H1 (accelerometer more discriminative) and H2 (benefit of fusion) but do not test them: the hypotheses are tested by the deep-learning experiments, and with 5 validation participants no significance is claimed.
 
-### Deep-learning experiments (Phases 6–10)
+### Deep-learning experiments (Phases 6–10, validation set)
 
-**In progress — no result is reported yet.** The campaign runs on Google Colab (Tesla T4); an experiment will be reported only when all its runs are complete, and the hypotheses will be analysed once the whole campaign is complete. Partial results can be inspected locally at any time (see [Reproducing](#reproducing-the-experiments)).
+196 trainings on a Tesla T4 (commit `b58a628`), all checked: configurations, seeds, selected hyperparameters, early stopping, metrics and late-fusion weights recomputed from the run files ([report](docs/phase6_10_report.md), in French). Validation macro-F1, mean ± standard deviation over 3 seeds (5 validation participants):
+
+| | Accelerometer | Gyroscope | Early fusion | Intermediate fusion | Late fusion | VGS, P01 | VGS, best partition |
+|---|---|---|---|---|---|---|---|
+| **CNN** | 0.922 ± 0.001 (E01) | 0.823 ± 0.015 (E02) | 0.913 ± 0.013 (E05) | 0.930 ± 0.005 (E07) | 0.930 ± 0.002 (E09) | 0.932 ± 0.003 | 0.936 ± 0.018 (P04) |
+| **LSTM** | 0.857 ± 0.037 (E03) | 0.566 ± 0.030 (E04) | 0.903 ± 0.009 (E06) | 0.906 ± 0.003 (E08) | 0.899 ± 0.010 (E10) | 0.912 ± 0.008 | 0.913 ± 0.005 (P02) |
+
+B01: 0.907. Observations on the validation set, not yet tested statistically:
+
+- The accelerometer is far more informative than the gyroscope, whose errors concentrate on static postures (F1 of *sitting* 0.04 and of *laying* 0.28 for the gyroscope LSTM): without gravity, the gyroscope does not encode orientation.
+- The CNN scores higher than the LSTM in every pairing; across the VGS partitions, its scores also vary less between seeds (mean standard deviation 0.006 vs 0.017). All CNN models except the gyroscope-only one exceed B01.
+- Fusion gains are small for the CNN (+0.008 for the best fusion over the accelerometer alone) and larger for the LSTM (+0.04 to +0.05).
+- **Variable Grouping Study:** the 10 partition means lie within 0.016 for the CNN (their standard deviation, 0.005, is below the mean spread between seeds, 0.006) and within 0.06 for the LSTM; the natural grouping P01 ranks 3rd (CNN) and 2nd (LSTM).
+- **H7, pre-registered on the validation set:** the Spearman correlation between the cohesion score S(P) and the mean validation macro-F1 is ρ = 0.61 (exact p = 0.067) for VGS-CNN and ρ = −0.21 (p = 0.56) for VGS-LSTM. There is no significant association, and the sign differs between architectures: in this study, statistical cohesion does not identify the best-performing groupings.
+- Participant 14 is the hardest validation participant for every model (mean macro-F1 0.70, against 0.88 to 0.98 for the others).
+
+<p align="center">
+  <img src="results/figures/phase6_10/validation_macro_f1_experiments.png" alt="Validation macro-F1 of E01 to E10 per seed, with B01 as reference" width="49%">
+  <img src="results/figures/phase6_10/vgs_partitions_validation.png" alt="Validation macro-F1 of the 10 partitions and relation with the cohesion score" width="49%">
+</p>
+
+**Final evaluation (Phase 11).** All choices — checkpoints, late-fusion weights, best mono-view and fusion models, best partition $P_{val}$ (P04 for VGS-CNN, P02 for VGS-LSTM) — were frozen on the validation set ([`frozen_selection.json`](results/tables/phase11/frozen_selection.json)) together with the statistical plan before any access to the test set: paired exact Wilcoxon tests over the 9 test participants, Holm correction within each hypothesis family, Friedman test for H6, inference costs on the same GPU and CPU in one session. The test results will be added once [`notebooks/14_final_evaluation_colab.ipynb`](notebooks/14_final_evaluation_colab.ipynb) has run.
 
 ## Reproducing the experiments
 
@@ -217,6 +238,8 @@ python -m pytest                        # CUDA tests are skipped without a GPU
   ```
 
   It rebuilds the progress, status and summary tables, the search results, the validation F1 per activity and a figure of the validation macro-F1 per experiment with B01 as reference, in `results/runs/campaign_report/`. The report is labelled **PARTIAL** while runs are pending, reads validation results only and runs no statistical test. A Google Drive folder download (zip) or a synchronized Drive folder is accepted as well.
+- **Verification and analysis of the complete campaign (validation):** `python -m multiview_har.campaign_analysis results/runs/campaign_results_partial.zip` checks every run and writes `results/tables/phase6_10/`, `results/figures/phase6_10/` and the frozen decisions of Phase 11.
+- **Final evaluation (Phase 11, Google Colab):** [`notebooks/14_final_evaluation_colab.ipynb`](notebooks/14_final_evaluation_colab.ipynb) reloads the checkpoints from Google Drive, checks them on the validation set, evaluates the test set once and measures inference costs; locally, `python -m multiview_har.final_analysis results/runs/phase11.zip` runs the pre-registered statistical analysis.
 
 ## Repository structure
 
@@ -225,9 +248,9 @@ MultiView-HAR/
 ├── configs/standardization.json   # standardization parameters (fitted on the 16 training participants)
 ├── data/                          # raw and processed data (not versioned, downloaded by the code)
 ├── docs/                          # protocol, chronological log, phase reports (French)
-├── notebooks/                     # 01–10 data analysis, preprocessing, pipeline checks, baseline; 11–12 Colab campaign
+├── notebooks/                     # 01–10 data analysis, preprocessing, pipeline checks, baseline; 11, 12, 14 Colab
 ├── results/
-│   ├── figures/, tables/          # versioned results (Phases 2, 3, 5)
+│   ├── figures/, tables/          # versioned results (Phases 2, 3, 5, 6–10; frozen decisions of Phase 11)
 │   └── runs/                      # per-run outputs and campaign exports (not versioned)
 ├── src/multiview_har/             # package: data, splits, preprocessing, features, models, training, campaign
 ├── tests/                         # pytest suite (data integrity, leakage checks, models, campaign)
@@ -250,6 +273,7 @@ Detailed documentation is written in French.
 | [docs/phase4_report.md](docs/phase4_report.md) | PyTorch pipeline, CPU / GPU validation |
 | [docs/phase5_report.md](docs/phase5_report.md) | Baseline B01 |
 | [docs/training_campaign.md](docs/training_campaign.md) | Inventory and execution of the GPU campaign |
+| [docs/phase6_10_report.md](docs/phase6_10_report.md) | Campaign verification and validation results of Phases 6–10 |
 
 ## Limitations
 
