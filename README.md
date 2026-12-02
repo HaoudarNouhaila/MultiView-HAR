@@ -4,7 +4,7 @@ Classification multi-vue de séries temporelles multivariées issues de capteurs
 
 Le projet compare des architectures CNN 1D et LSTM, trois stratégies de fusion (Early, Intermediate, Late) et une étude du regroupement des variables (*Variable Grouping Study*) : les 10 façons de répartir les six variables inertielles en deux vues de trois, dont un regroupement guidé par les relations statistiques entre variables.
 
-> **Statut : Phase 2 terminée (analyse exploratoire).** Aucun modèle n'a encore été entraîné : aucun résultat de classification n'est disponible.
+> **Statut : Phase 3 terminée (prétraitement).** Aucun modèle n'a encore été entraîné : aucun résultat de classification n'est disponible.
 
 ## Questions de recherche
 
@@ -65,20 +65,24 @@ MultiView-HAR/
 ├── pyproject.toml          # déclaration du package Python et configuration de pytest
 ├── requirements.txt        # bibliothèques scientifiques, versions épinglées (= Colab)
 ├── requirements-dev.txt    # outils de développement locaux (JupyterLab, pytest)
+├── configs/
+│   └── standardization.json  # paramètres de standardisation (Phase 3)
 ├── data/
 │   ├── raw/                # dataset téléchargé, jamais modifié (non versionné)
 │   └── processed/          # tenseurs préparés (non versionné)
 ├── docs/
 │   ├── protocol.md         # protocole scientifique et hypothèses
 │   ├── experiment_log.md   # journal des décisions et des résultats
-│   └── phase2_report.md    # rapport de l'analyse exploratoire (Phase 2)
+│   ├── phase2_report.md    # rapport de l'analyse exploratoire (Phase 2)
+│   └── phase3_report.md    # rapport du prétraitement (Phase 3)
 ├── notebooks/              # notebooks numérotés par étape
 │   ├── 01_data_overview.ipynb                # exploration initiale (Phase 1)
 │   ├── 02_distributions_and_subjects.ipynb   # distributions, échelles, effet participant (Phase 2.1)
 │   ├── 03_frequency_analysis.ipynb           # spectres, cadence, filtres documentés (Phase 2.2)
 │   ├── 04_sensor_frame_consistency.ipynb     # repère commun accéléromètre / gyroscope (Phase 2.3)
 │   ├── 05_variable_dependencies.ipynb        # dépendances et score de cohésion des partitions (Phase 2.4)
-│   └── 06_view_complementarity.ipynb         # complémentarité discriminante des vues (Phase 2.5)
+│   ├── 06_view_complementarity.ipynb         # complémentarité discriminante des vues (Phase 2.5)
+│   └── 07_preprocessing.ipynb                # standardisation, encodage, contrôles de fuite (Phase 3)
 ├── results/
 │   ├── figures/            # figures retenues (versionnées)
 │   ├── tables/             # tableaux de résultats (versionnés)
@@ -99,9 +103,17 @@ py -3.12 -m venv .venv
 
 `download_uci_har()` télécharge l'archive officielle dans `data/raw/`, vérifie ses empreintes SHA-256 (archive et archive interne) et extrait les fichiers. Un second appel ne retélécharge rien si les fichiers présents sont valides.
 
+### Données prétraitées
+
+```powershell
+.\.venv\Scripts\python.exe -m multiview_har.preprocessing
+```
+
+La commande standardise chaque variable avec les statistiques des 16 participants d'entraînement (paramètres : `configs/standardization.json`), encode les labels de 0 à 5 et écrit `data/processed/uci_har_standardized.npz` (entraînement, validation, test ; float32). Les empreintes SHA-256 attendues des tableaux sont listées dans `results/tables/phase3/processed_arrays.csv`.
+
 ### Notebooks
 
-Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme kernel Jupyter. La seconde commande réexécute un notebook de haut en bas et régénère ses sorties (même commande pour les notebooks 02 à 06, qui écrivent aussi leurs figures et tables dans `results/figures/phase2/` et `results/tables/phase2/`) :
+Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme kernel Jupyter. La seconde commande réexécute un notebook de haut en bas et régénère ses sorties (même commande pour les notebooks 02 à 07, qui écrivent aussi leurs figures et tables dans `results/figures/` et `results/tables/`) :
 
 ```powershell
 .\.venv\Scripts\python.exe -m ipykernel install --user --name multiview-har --display-name "Python 3.12 (MultiView-HAR)"
@@ -121,7 +133,7 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 | 0 | Initialisation | terminée |
 | 1 | Collecte et compréhension des données | terminée |
 | 2 | Analyse exploratoire | terminée |
-| 3 | Prétraitement et partitions | à faire |
+| 3 | Prétraitement et partitions | terminée |
 | 4 | Préparation PyTorch | à faire |
 | 5 | Baseline Machine Learning | à faire |
 | 6 | Architectures mono-vue (E01–E04) | à faire |

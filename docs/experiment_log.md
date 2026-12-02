@@ -257,3 +257,9 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Absence de fuite :** participants disjoints et conformes à la Phase 2.0 ; aucune moitié de fenêtre commune entre ensembles ; paramètres identiques à un recalcul sur les seuls participants d'entraînement ; empreinte des 24 fichiers bruts identique avant et après le traitement ; alignement des vues, labels et participants ; six classes présentes dans chaque ensemble.
 - **Structures pour les modèles :** mono-vue `(N, 128, 3)` ; fusion précoce `(N, 128, 6)` ; fusions intermédiaire et tardive et VGS : deux vues `(N, 128, 3)` (`partition_views`) ; disposition `(N, 6, 128)` pour les CNN 1D, à appliquer au chargement (Phase 4).
 - **Résultats enregistrés :** tables `standardization_parameters.csv`, `processed_arrays.csv`, `before_after_standardization.csv`, `posture_levels_standardized.csv`, `split_structure.csv` ; figures `standardization_before_after.png`, `posture_levels_after_standardization.png` (`results/*/phase3/`).
+
+## 2026-12-02 — Phase 3.4 : synthèse et clôture du prétraitement
+
+- **Reproductibilité :** réexécution complète du notebook 07 (11,6 s) : sorties identiques, et paramètres, tables, figures et tableaux régénérés identiques aux versions enregistrées. Suite de tests : 79/79 réussis (66 existants et 13 nouveaux).
+- **Documentation :** `docs/phase3_report.md` créé ; protocole (sections 4 et 12) et README (statut, structure, commande de prétraitement, avancement) mis à jour.
+- **Transmis à la Phase 4 :** chargement par `load_processed` ou régénération par `python -m multiview_har.preprocessing`, avec vérification des empreintes ; permutation `(N, C, 128)` pour les CNN 1D ; entrées construites par `six_variables` et `partition_views` ; identifiants des participants conservés pour les analyses par participant.
