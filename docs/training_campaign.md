@@ -1,6 +1,6 @@
 # Campagne d'entraînement des Phases 6 à 10
 
-> **Statut :** campagne **exécutée** sur Colab (Tesla T4, commit `b58a628`) : 196 entraînements et 6 fusions tardives terminés, archive vérifiée. Résultats de validation et vérifications : `docs/phase6_10_report.md`. Évaluation finale sur le test : Phase 11 (`notebooks/14_final_evaluation_colab.ipynb`, plan figé dans le protocole, section 9.1).
+> **Statut :** campagne **exécutée** sur Colab (Tesla T4, commit `b58a628`) : 196 entraînements et 6 fusions tardives terminés, archive vérifiée. Résultats de validation et vérifications : `docs/phase6_10_report.md`. Évaluation finale sur le test : Phase 11, sur CPU local (`multiview_har.final_evaluation`, plan figé dans le protocole, section 9.1, adaptation matérielle comprise).
 
 ## 1. Inventaire
 
