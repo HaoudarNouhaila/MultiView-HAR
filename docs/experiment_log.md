@@ -376,3 +376,25 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Premier lancement (CPU local, 4 threads) :** décisions figées conformes aux fichiers de la campagne ; contrôle de reproduction sur la validation **en échec pour 10 runs** (E03 graines 0 et 2, E08 graine 1, VGS-LSTM P04, P06, P07, P08, P09, P10 ×2) ; l'évaluation s'est arrêtée avant la première prédiction sur le test, comme prévu.
 - **Diagnostic (validation uniquement) :** pour les 84 runs, classes prédites identiques (0 fenêtre modifiée sur 150 948 prédictions) et macro-F1 de validation recalculé identique ; écart maximal des probabilités : ≤ 8,3·10⁻⁷ pour les CNN, jusqu'à 3,0·10⁻³ pour les LSTM (médiane 6,3·10⁻⁵), par accumulation des arrondis sur les 128 pas récurrents (cuDNN sur GPU, implémentation CPU).
 - **Décision (protocole, section 9.1, « Écart au protocole ») :** seuil de 10⁻⁴ sur les probabilités retiré ; critère sur les classes prédites conservé (fenêtres ambiguës seules admises) et étendu aux fusions tardives, recalculées sur la validation avec les poids figés ; écart des probabilités rapporté pour chaque run. Décision fondée sur la seule validation, publiée avant le second lancement ; modèles, décisions figées et plan statistique inchangés.
+
+## 2026-12-03 — Phase 11 : évaluation finale unique sur le test (CPU local)
+
+- **Lancement retenu :** commit `ea2942b`, CPU local (4 threads), décisions figées `5bbb2fd6…6de1` ; tentative précédente (arrêtée avant le test) effacée automatiquement ; marqueur de fin écrit à 2026-12-02T23:07:40Z (UTC).
+- **Contrôles avant le test, tous réussis :** décisions conformes aux fichiers de la campagne ; 90/90 reproductions de validation (84 runs, 6 fusions tardives), 0 fenêtre modifiée, macro-F1 de validation identiques ; écart maximal des probabilités 3,0·10⁻³ (LSTM), 8,3·10⁻⁷ (CNN) ; B01 réajusté : 0,9069 retrouvé.
+- **Test (macro-F1 moyen sur 3 graines) :** E01 0,9190 ; E02 0,8011 ; E03 0,8614 ; E04 0,5671 ; E05 0,9133 ; E06 0,9084 ; E07 0,9271 ; E08 0,8854 ; E09 0,9393 ; E10 0,8873 ; VGS-CNN 0,9195 (P10) à 0,9544 (P04) ; VGS-LSTM 0,8575 (P04) à 0,8955 (P08) ; B01 0,9267.
+- **Coûts (même CPU, même session) :** 0,113 à 0,142 ms par fenêtre pour les réseaux à une entrée, 0,212 à 0,278 ms pour les modèles à deux encodeurs et les fusions tardives, 0,135 ms pour B01 (caractéristiques comprises). Inférence sur GPU non mesurée (limite d'utilisation gratuite de Colab) ; notebook 14 disponible pour une mesure ultérieure.
+- **Fichiers :** tableaux `results/tables/phase11/` (résultats, contrôles, environnement, coûts) ; prédictions et archives dans `results/runs/` (non versionnés).
+
+## 2026-12-03 — Phase 12 : analyse statistique préenregistrée
+
+- **Tests appariés par participant (Wilcoxon exact, Holm) :** H1 confirmée (E01 vs E02 +0,112, E03 vs E04 +0,278 ; p Holm 0,0078) ; H2 non confirmée (E07 vs E01 +0,013, p Holm 0,36 ; E08 vs E03 +0,028, p Holm 0,11) ; H3 : différence significative pour E01/E03, E02/E04 et VGS-P01 (CNN meilleur ; p Holm 0,047, 0,023, 0,039), non significative pour les fusions précoce, intermédiaire et tardive ; H4 non confirmée, fusion précoce significativement meilleure que la fusion intermédiaire pour le LSTM (p Holm 0,047) ; H6 secondaire : $P_{val}$ vs P01 non significatif (p Holm 1,0) ; B01 vs VGS-CNN-P04 non significatif (+0,025, p = 0,30).
+- **H6 principal (Friedman, blocs = graines, test) :** VGS-CNN significatif (Q = 19,65, p = 0,0023, p Holm = 0,0046, W = 0,73) ; VGS-LSTM non significatif (p = 0,31). Rang de P01 : 3ᵉ (CNN), 7ᵉ (LSTM).
+- **H7 :** non confirmée (validation, préenregistrée : ρ = 0,61, p = 0,067 et ρ = −0,21, p = 0,56 ; test, secondaire : ρ = 0,08 et −0,41).
+- **Exploratoire :** axes alignés sans effet ; variabilité entre participants (écart-type 0,06 à 0,15) supérieure à la variabilité entre graines (0,003 à 0,038) ; participants de test 9 et 10 les plus difficiles.
+- **Rapport :** `docs/phase11_12_report.md` ; tableaux `results/tables/phase12/` ; figures `results/figures/phase11_12/`.
+
+## 2026-12-03 — Phase 13 : finalisation
+
+- README anglais mis à jour avec les résultats définitifs, validation et test distingués ; résultats principaux et verdicts des hypothèses mis en avant ; limites et écarts au protocole indiqués ; modifications manuelles de l'autrice conservées (sections « AI assistance » et « License » retirées du README ; fichier `LICENSE` et section sur la licence du dataset maintenus).
+- Mesure de l'inférence sur GPU reportée (limite d'utilisation gratuite de Colab), sans effet sur les tests d'hypothèses.
+- Projet terminé : toutes les phases du protocole exécutées, évaluation sur le test réalisée une seule fois.
