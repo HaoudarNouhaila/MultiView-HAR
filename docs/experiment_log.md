@@ -234,3 +234,9 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 ## 2026-12-02 — Rapport de la Phase 2
 
 - **Fichier créé :** `docs/phase2_report.md` — méthodes, formules, résultats réellement obtenus, figures, interprétations, limites et implications pour les phases suivantes, rédigé à partir des sorties des notebooks 02 à 06.
+
+## 2026-12-02 — Création et publication du dépôt privé
+
+- **Dépôt :** `HaoudarNouhaila/MultiView-HAR`, visibilité privée, vérifiée avant et après la publication.
+- **Audit préalable :** 17 commits publiés, une seule identité (adresse « noreply ») ; aucun message comportant une mention d'outil ou une signature automatique ; aucune donnée personnelle, aucun secret ni chemin local dans les versions publiées ; 70 fichiers suivis, sans fichier de configuration d'assistant, sans données ni environnement virtuel ; exclusions de `.gitignore` actives ; 66 tests réussis.
+- **Publication :** seule la branche `main` (`20a4cee`) a été poussée ; les branches de phase et la sauvegarde de l'historique restent locales.
