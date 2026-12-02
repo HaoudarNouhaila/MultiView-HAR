@@ -240,7 +240,8 @@ def plot_test(runs: pd.DataFrame, frozen: dict, path: Path) -> None:
     if "B01" in set(runs["experiment"]):
         b01 = float(runs.loc[runs["experiment"] == "B01", "macro_f1"].iloc[0])
         ax.axhline(b01, color=REFERENCE_GRAY, linestyle="--", linewidth=1, zorder=2)
-        ax.annotate(f"B01 {b01:.3f}", (-0.5, b01), xytext=(2, -11), textcoords="offset points", fontsize=8, color="#4a4a4a")
+        ax.annotate(f"B01 {b01:.3f}", (len(order) - 0.5, b01), xytext=(0, 3), textcoords="offset points", ha="right",
+                    fontsize=8, color="#4a4a4a")
     labels = [e.replace("VGS-", "VGS-\n") if e.startswith("VGS") else e for e in order]
     ax.set_xticks(range(len(order)), labels, fontsize=7.5)
     ax.set_xlim(-0.6, len(order) - 0.4)
@@ -293,19 +294,29 @@ def plot_vgs(table: pd.DataFrame, path: Path) -> None:
 def plot_costs(costs: pd.DataFrame, path: Path) -> None:
     column = "inference_ms_per_window_cpu"
     data = costs.dropna(subset=[column])
-    fig, ax = plt.subplots(figsize=(6.5, 4.2))
+    offsets = {"E01": (4, 3), "E05": (4, -9), "E02": (4, 3), "E06": (4, 3), "E03": (4, 3), "E04": (4, 3),
+               "E07": (-14, 6), "E09": (4, 4), "E08": (-6, 6), "E10": (4, -10), "B01": (4, 3)}
+    fig, ax = plt.subplots(figsize=(7, 4.3))
     for row in data.itertuples():
         architecture = "b01" if row.experiment == "B01" else EXPERIMENTS[row.experiment].architecture
         color = B01_COLOR if architecture == "b01" else COLORS[architecture]
-        ax.scatter(getattr(row, column), row.test_macro_f1_mean, s=26, color=color, zorder=3)
-        if not row.experiment.startswith("VGS") or row.experiment.endswith("P01"):
-            ax.annotate(row.experiment, (getattr(row, column), row.test_macro_f1_mean), xytext=(3, 3),
+        vgs = row.experiment.startswith("VGS")
+        ax.scatter(getattr(row, column), row.test_macro_f1_mean, s=18 if vgs else 28, color=color,
+                   alpha=0.45 if vgs else 1.0, linewidths=0, zorder=3)
+        if row.experiment in offsets:
+            ax.annotate(row.experiment, (getattr(row, column), row.test_macro_f1_mean), xytext=offsets[row.experiment],
                         textcoords="offset points", fontsize=7, color="#4a4a4a")
-    ax.set_xscale("log")
-    ax.set_xlabel("CPU inference time per window (ms, log scale)")
+    for architecture in ("cnn", "lstm"):  # one label per group of 10 partitions
+        group = data[data["experiment"].str.startswith(f"VGS-{architecture.upper()}")]
+        if len(group):
+            anchor, offset = (((group[column].max(), group["test_macro_f1_mean"].mean()), (6, 0)) if architecture == "cnn"
+                              else ((group[column].min(), group["test_macro_f1_mean"].min()), (0, -12)))
+            ax.annotate(f"VGS-{architecture.upper()} (10 partitions)", anchor, xytext=offset, textcoords="offset points",
+                        fontsize=7, color=COLORS[architecture], va="center")
+    ax.set_xlabel("CPU inference time per window (ms; 4 threads, batch 256)")
     ax.set_ylabel("mean test macro-F1")
     handles = [plt.Line2D([], [], color=c, marker="o", linestyle="", label=a.upper()) for a, c in COLORS.items()]
-    handles.append(plt.Line2D([], [], color=B01_COLOR, marker="o", linestyle="", label="B01"))
+    handles.append(plt.Line2D([], [], color=B01_COLOR, marker="o", linestyle="", label="B01 (features included)"))
     ax.legend(handles=handles, frameon=False, fontsize=8, loc="lower right")
     ax.set_title("Performance vs inference cost (same CPU, same session)", fontsize=10)
     _style(ax)
