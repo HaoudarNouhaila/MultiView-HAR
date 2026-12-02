@@ -68,3 +68,68 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - Les fichiers personnels de l'assistant de code (`CLAUDE.md`, `CLAUDE.local.md`, dossier `.claude/`) sont conservés en local et exclus de Git.
 - Motifs d'exclusion des secrets complétés (`.env`, `.env.*`, `*.pem`, `*.key`, `credentials*.json`, `secrets/`) ainsi que des configurations personnelles d'éditeur.
 - Exclusions vérifiées avec `git check-ignore` avant le premier commit.
+
+## 2026-12-01 — Phase 1.1 : téléchargement et vérification du dataset
+
+- **Source officielle :** `https://archive.ics.uci.edu/static/public/240/human+activity+recognition+using+smartphones.zip` — 61 005 872 octets, signature zip valide.
+- **Empreintes SHA-256 :** archive téléchargée `c00b803081a5c797cd5e4b83700a9810b38d53d9d84e01917e090e1fdbc81031` ; archive interne `UCI HAR Dataset.zip` `2045e435c955214b38145fb5fa00776c72814f01b203fec405152dac7d5bfeb0`.
+- **Structure :** archive imbriquée (zip contenant un zip et un fichier `.names`). Contenu inspecté avant extraction (aucun chemin suspect) ; 40 entrées `__MACOSX` non extraites ; 29 fichiers extraits dans `data/raw/UCI HAR Dataset/` (dont un `.DS_Store` sans importance).
+- **Vérifié sur les fichiers :** 21 participants en train, 9 en test (2, 4, 9, 10, 12, 13, 18, 20, 24), aucun en commun, 30 au total ; 7 352 + 2 947 = 10 299 fenêtres ; 128 valeurs sur chaque ligne des 18 fichiers de signaux ; labels 1 à 6 ; 561 features par ligne de `X_*`.
+- **Distribution des classes (train / test) :** WALKING 1226 / 496, WALKING_UPSTAIRS 1073 / 471, WALKING_DOWNSTAIRS 986 / 420, SITTING 1286 / 491, STANDING 1374 / 532, LAYING 1407 / 537. Fenêtres par participant : 281–409 (train), 288–381 (test).
+- **Documenté seulement (README, features_info) :** 50 Hz ; fenêtres de 2,56 s avec 50 % de chevauchement ; unités *g* et rad/s ; filtres médian et Butterworth d'ordre 3 à 20 Hz ; séparation de la gravité par Butterworth à 0,3 Hz (accélération uniquement) ; Samsung Galaxy S II à la taille ; 19–48 ans ; annotation vidéo ; découpage train/test par participant (70 % / 30 % des volontaires).
+- **Licence (README du dataset) :** citation obligatoire d'Anguita et al., ESANN 2013 ; usage commercial interdit.
+- **Points ouverts :** le README ne précise pas que les axes de l'accéléromètre et du gyroscope partagent le même repère (prérequis de l'analyse des axes alignés) ; vérification empirique proposée en Phase 2 via $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$. Le README du dataset est encodé en Latin-1.
+
+## 2026-12-01 — Phase 1.2a : module de chargement
+
+- **Branche Git :** `phase-1/data-loading` (créée depuis `main`, commit `b8b8df1`).
+- **Fichier créé :** `src/multiview_har/data.py` — constantes du dataset (vues, activités, longueur de fenêtre), `signal_file_path`, `load_signal_file` (`np.loadtxt`), `load_view` (`np.stack(axis=-1)`), `load_labels`, `load_subjects`, `load_split`. Chargement fidèle : float64, labels 1..6, participants 1..30 (conversions réservées à la Phase 3).
+- **Résultats (local, CPU) :** train `acc` et `gyro` (7352, 128, 3) float64, 22,6 Mo chacun ; `labels` et `subjects` (7352,) int64 ; test (2947, 128, 3) et (2947,). Durées : 0,20 s pour un fichier, 1,2 s pour tout le train, 0,5 s pour le test.
+- **Vérifications :** valeurs parsées identiques au texte brut (ex. `1.0128170e+000` → 1.012817) ; aller-retour `X[:, :, c]` identique au fichier du canal c pour les 6 canaux du train.
+- **Observation (une seule fenêtre) :** fenêtre 0 du train = STANDING, participant 1 ; `total_acc` au premier pas ≈ (1,013 ; −0,123 ; 0,103) *g*, norme ≈ 1,025 *g*, compatible avec une posture immobile (gravité ≈ 1 *g*). À examiner systématiquement en Phase 2.
+
+## 2026-12-01 — Phase 1.2b : tests automatiques du chargement
+
+- **Fichier créé :** `tests/test_data.py` — 4 tests unitaires sur fichiers synthétiques (toujours exécutés) et 9 fonctions de test sur les données réelles (17 cas paramétrés, ignorés si le dataset est absent).
+- **Calibration du test physique (exploration avant écriture du test) :** gravité = `total_acc − body_acc`. Norme par échantillon : train [0,902 ; 1,109] *g*, médiane 1,026 ; test [0,894 ; 1,091] *g*, médiane 1,027. Variation moyenne entre échantillons consécutifs : gravité 0,0003 *g* contre 0,032 *g* pour `total_acc` (rapport ≈ 0,009).
+- **Contrôle négatif (train) :** sur des données volontairement désalignées, le rapport des variations passe à 1,48 (body décalé d'une fenêtre), 1,73 (lignes mélangées) et 1,17 (axes x et y échangés), et 29 % à 41 % des échantillons sortent de l'intervalle [0,85 ; 1,15] *g* (0 % sur les données correctes). Seuils retenus : norme dans [0,85 ; 1,15] *g* et rapport < 0,1.
+- **Résultats :** avec le dataset, 21/21 tests de `test_data.py` réussis (7,0 s) ; suite complète 29/29. Sans le dataset (dossier masqué temporairement puis restauré) : 12 réussis, 17 ignorés.
+- **Observation :** la norme médiane de la gravité vaut ≈ 1,026 *g* et non 1,000 *g* (écart d'environ 2,6 %, origine non déterminée : calibration du capteur possible). À garder en tête pour l'EDA.
+- **Limite :** le test physique vérifie l'alignement entre `total_acc` et `body_acc`, pas entre l'accéléromètre et le gyroscope (piste : relation $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$ en Phase 2).
+
+## 2026-12-01 — Phase 1.2c : téléchargement reproductible
+
+- **Code ajouté dans `src/multiview_har/data.py` :** constantes `DATASET_URL`, `ARCHIVE_SHA256`, `INNER_ARCHIVE_SHA256` ; fonctions `sha256_of_file` (lecture par blocs de 1 Mio), `verify_sha256`, `safe_extract` (refus des chemins sortant du dossier, `__MACOSX` et `.DS_Store` ignorés), `required_dataset_files` (24 fichiers), `is_dataset_complete`, `_download` (fichier temporaire `.part` puis renommage), `download_uci_har(raw_dir, force, verbose)`. Bibliothèque standard uniquement (`hashlib`, `urllib.request`, `zipfile`, `shutil`).
+- **Tests ajoutés :** `tests/test_download.py`, 7 tests sans accès réseau (vecteur de test SHA-256 de « abc », lecture par blocs, empreinte erronée, métadonnées macOS, traversée de chemin `../`, téléchargement corrompu, pipeline complet et idempotence avec l'archive locale via `monkeypatch`). Résultats : 7/7 ; suite complète 36/36.
+- **Configuration pytest :** `tmp_path_retention_policy = "failed"` dans `pyproject.toml`, pour ne pas conserver les ~270 Mo extraits par le test de pipeline.
+- **Vérification réelle (réseau) :** téléchargement complet dans un dossier temporaire en 26,7 s ; empreintes SHA-256 identiques à celles du 2026-12-01 (Phase 1.1) ; 28 fichiers extraits (le `.DS_Store` de la Phase 1.1 n'est plus extrait) ; `load_split` fonctionne sur le résultat. Second appel : rien n'est retéléchargé (0,2 s). Appel sur `data/raw/` du projet : tout est reconnu comme présent et valide. Dossier temporaire supprimé ensuite.
+- **README :** commande de téléchargement ajoutée à l'installation.
+
+## 2026-12-02 — Phase 1.2d : exploration initiale des données (`notebooks/01_data_overview.ipynb`)
+
+- **Objectif :** décrire la structure des tenseurs, la répartition des classes et des participants, le chevauchement des fenêtres et les différences entre activités statiques et dynamiques, avant tout prétraitement.
+- **Périmètre :** analyses sur le train officiel ; test consulté uniquement pour des contrôles de structure (formes, participants, effectifs par classe).
+- **Environnement :** local CPU, `.venv` Python 3.12.5 (NumPy 2.4.6, pandas 2.2.3, Matplotlib 3.10.0, scikit-learn 1.6.1), kernel Jupyter `multiview-har`.
+- **Reproductibilité :** exécution complète de haut en bas (`python -m nbconvert --execute`, kernel `multiview-har`) en 7,8 s, sans erreur ; sorties textuelles identiques à la version enregistrée (hors durée de chargement), figures identiques octet par octet. Les sorties ne contiennent aucun chemin absolu local (cellule 1 : chemins relatifs à la racine du projet).
+- **Résultats reproductibles dans le notebook :**
+  - Structure : `acc` et `gyro` de forme (7352, 128, 3) en train et (2947, 128, 3) en test ; 21 et 9 participants, disjoints.
+  - Classes : ratio d'effectifs max/min de 1,43 (train) et 1,28 (test) ; LAYING majoritaire (19,1 % du train). Les 21 participants du train présentent les 6 activités (36 à 95 fenêtres par couple participant × activité) ; 281 à 409 fenêtres par participant (moyenne 350,1 ; CV 0,10).
+  - Chevauchement : 6 752 des 7 351 paires de fenêtres consécutives du train partagent exactement 64 mesures sur les 6 canaux ; aucune paire chevauchante entre participants différents (20 paires) ni lors d'un changement d'activité (259 paires) ; 320 paires consécutives de même participant et de même activité sans chevauchement.
+  - Caractéristiques par fenêtre : `acc_norm_std` (écart-type de la norme de `total_acc`), `gyro_norm_mean` (moyenne de la norme de `body_gyro`), `tilt_x` (angle entre l'accélération moyenne et l'axe x).
+  - Statique / dynamique : médianes de `acc_norm_std` de 0,003–0,004 *g* (statique) et 0,231–0,395 *g* (dynamique) ; AUC descriptives de 0,99999 (`acc_norm_std`) et 0,99964 (`gyro_norm_mean`). Médiane de `acc_norm_std` plus élevée en dynamique pour 21 participants sur 21 (test du signe exact bilatéral, p = 9,5·10⁻⁷).
+  - Postures : médianes de `gyro_norm_mean` de 0,022 à 0,031 rad/s pour SITTING, STANDING et LAYING ; médianes de `tilt_x` de 85,4° (LAYING), 15,0° (SITTING) et 11,9° (STANDING). SITTING / STANDING selon `tilt_x` : AUC 0,582 ; angle supérieur en position assise pour 12 participants sur 21 (p = 0,66).
+- **Calculs complémentaires (scripts temporaires non versionnés, à reproduire dans un notebook avant toute décision qui s'y appuierait) :**
+  - 600 chaînes de fenêtres chevauchantes dans le train (1 à 29 fenêtres, médiane 12) ; aucune fenêtre du train ne prolonge une fin de chaîne ; origine des ruptures non documentée dans le README. Signal unique estimé à 508 928 mesures (169,6 min), contre 941 056 mesures contenues dans les fenêtres, sous l'hypothèse que les chaînes ne partagent pas de mesures entre elles.
+  - Séparation aléatoire 80/20 des fenêtres du train (graine 0) : 95,0 % des fenêtres de validation ont une voisine chevauchante dans l'ensemble d'entraînement et 54,6 % y sont entièrement contenues. Ces chiffres mesurent l'exposition à la fuite ; son effet sur les métriques n'a pas été évalué.
+  - Proportion de fenêtres statiques par participant : de 43,2 % à 64,7 %.
+  - Fenêtre 88 (WALKING, participant 1) : pics d'autocorrélation de la norme de l'accélération à 0,54 s et 1,10 s.
+  - 4 fenêtres statiques dépassent la plus faible valeur dynamique de `acc_norm_std` (maximum 0,162 *g* : fenêtre 70, LAYING, participant 1).
+- **Interprétation (hypothèses à confirmer expérimentalement) :** la distinction statique / dynamique semble accessible à partir de caractéristiques simples ; la distinction SITTING / STANDING pourrait constituer la principale difficulté ; `gyro_norm_mean` ne différencie pas les postures, ce qui suggère qu'un modèle fondé sur le seul gyroscope pourrait les confondre (RQ1).
+- **Conséquences méthodologiques :** la mesure du chevauchement confirme le choix d'une validation par participant ; analyses statistiques au niveau des participants ou des graines plutôt que des fenêtres. À trancher en Phase 3 : standardisation par canal avec les statistiques d'entraînement, sans centrage par fenêtre susceptible d'effacer l'information d'orientation ; contrôle des proportions de classes de la validation ; pondération éventuelle des classes, décidée sur les effectifs du train.
+- **Limites :** exploration conduite sur les 21 participants du train, futurs participants de validation inclus ; AUC descriptives, sans évaluation sur des participants inconnus ; `tilt_x` ne résume qu'une composante de l'orientation de la gravité.
+
+## 2026-12-02 — Phase 1 : clôture
+
+- **Tests :** suite complète 36/36 réussie en 6,1 s (local CPU, dataset présent).
+- **README :** statut, vérification empirique du chevauchement, enregistrement du kernel et réexécution des notebooks, tableau d'avancement.
+- **Décision :** fusion de `phase-1/data-loading` dans `main` par un commit de fusion (`--no-ff`), afin de conserver dans l'historique les sous-étapes 1.2a à 1.2d et la frontière de la phase. Aucun dépôt distant.

@@ -4,7 +4,7 @@ Classification multi-vue de séries temporelles multivariées issues de capteurs
 
 Le projet compare des architectures CNN 1D et LSTM, trois stratégies de fusion (Early, Intermediate, Late) et une étude du regroupement des variables (*Variable Grouping Study*) : les 10 façons de répartir les six variables inertielles en deux vues de trois, dont un regroupement guidé par les relations statistiques entre variables.
 
-> **Statut : Phase 0 — initialisation.** Aucun résultat expérimental n'est encore disponible.
+> **Statut : Phase 1 terminée (collecte et compréhension des données).** Aucun modèle n'a encore été entraîné : aucun résultat de classification n'est disponible.
 
 ## Questions de recherche
 
@@ -20,7 +20,7 @@ Les hypothèses associées et le protocole expérimental sont décrits dans [doc
 
 ## Données
 
-[UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) : 30 participants, 6 activités, signaux échantillonnés à 50 Hz et découpés en fenêtres de 128 mesures (2,56 s, chevauchement de 50 %). Ces caractéristiques, issues de la documentation officielle, seront vérifiées sur les fichiers en Phase 1.
+[UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) : 30 participants, 6 activités, signaux échantillonnés à 50 Hz et découpés en fenêtres de 128 mesures (2,56 s, chevauchement de 50 %). Les nombres de participants (21 en train, 9 en test, disjoints), de fenêtres (7 352 + 2 947 = 10 299), d'activités et la longueur des fenêtres ont été vérifiés sur les fichiers (Phase 1.1), de même que le chevauchement de 50 % entre fenêtres consécutives d'un même enregistrement (Phase 1.2d) ; la fréquence d'échantillonnage provient de la documentation officielle.
 
 Seuls les fichiers **Inertial Signals** (déjà filtrés et segmentés par les auteurs du dataset) sont utilisés :
 
@@ -60,6 +60,7 @@ MultiView-HAR/
 │   ├── protocol.md         # protocole scientifique et hypothèses
 │   └── experiment_log.md   # journal des décisions et des résultats
 ├── notebooks/              # notebooks numérotés par étape
+│   └── 01_data_overview.ipynb  # exploration initiale des données (Phase 1)
 ├── results/
 │   ├── figures/            # figures retenues (versionnées)
 │   ├── tables/             # tableaux de résultats (versionnés)
@@ -74,7 +75,19 @@ MultiView-HAR/
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pip install -e . --no-deps
+.\.venv\Scripts\python.exe -c "from multiview_har.data import download_uci_har; download_uci_har()"
 .\.venv\Scripts\python.exe -m pytest -v
+```
+
+`download_uci_har()` télécharge l'archive officielle dans `data/raw/`, vérifie ses empreintes SHA-256 (archive et archive interne) et extrait les fichiers. Un second appel ne retélécharge rien si les fichiers présents sont valides.
+
+### Notebooks
+
+Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme kernel Jupyter. La seconde commande réexécute un notebook de haut en bas et régénère ses sorties :
+
+```powershell
+.\.venv\Scripts\python.exe -m ipykernel install --user --name multiview-har --display-name "Python 3.12 (MultiView-HAR)"
+.\.venv\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks/01_data_overview.ipynb --ExecutePreprocessor.kernel_name=multiview-har
 ```
 
 ## Exécution sur Google Colab (GPU)
@@ -87,8 +100,8 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 
 | Phase | Contenu | Statut |
 |---|---|---|
-| 0 | Initialisation | en cours |
-| 1 | Collecte et compréhension des données | à faire |
+| 0 | Initialisation | terminée |
+| 1 | Collecte et compréhension des données | terminée |
 | 2 | Analyse exploratoire | à faire |
 | 3 | Prétraitement et partitions | à faire |
 | 4 | Préparation PyTorch | à faire |
@@ -106,4 +119,4 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 
 Davide Anguita, Alessandro Ghio, Luca Oneto, Xavier Parra et Jorge L. Reyes-Ortiz. *A Public Domain Dataset for Human Activity Recognition Using Smartphones.* 21st European Symposium on Artificial Neural Networks, Computational Intelligence and Machine Learning (ESANN 2013), Bruges, Belgique, 2013.
 
-La référence et la licence du dataset seront confirmées à partir de sa documentation officielle en Phase 1.
+Selon le README du dataset, toute publication utilisant ces données doit citer la référence ci-dessus, et tout usage commercial est interdit.

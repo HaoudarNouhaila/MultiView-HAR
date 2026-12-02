@@ -17,3 +17,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Keep temporary test folders only for failed tests (the download test extracts ~270 MB).
+tmp_path_retention_policy = "failed"
