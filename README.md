@@ -47,7 +47,7 @@ Each question has a pre-registered hypothesis (H1–H7) with the experiments tha
 - **Selection and metric:** models, hyperparameters, epochs and fusion weights are selected on the validation macro-F1. No difference is called significant without an appropriate statistical test; the comparison method (for instance paired by test participant) is fixed before the test results are examined.
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["UCI HAR Inertial Signals<br/>10,299 windows of 128 samples"] --> B["Subject-wise split<br/>16 train · 5 validation · 9 test"]
     B --> E["B01 baseline<br/>82 statistical features<br/>logistic regression / random forest"]
     B --> C["Per-variable z-score<br/>fitted on the 16 training participants"]
@@ -91,7 +91,7 @@ flowchart TB
     end
     subgraph LATE["Late fusion · E09 (E01 + E02) · E10 (E03 + E04)"]
         direction LR
-        l_acc["acc"] --> l_ma["mono-view model"] --> l_avg["w · p_acc + (1 − w) · p_gyro<br/>w chosen on validation"]
+        l_acc["acc"] --> l_ma["mono-view model"] --> l_avg["w · p_acc<br/>+ (1 − w) · p_gyro<br/>w chosen on validation"]
         l_gyr["gyro"] --> l_mg["mono-view model"] --> l_avg
     end
     MONO ~~~ EARLY ~~~ INTER ~~~ LATE
@@ -102,13 +102,16 @@ flowchart TB
 The six variables can be split into two views of three in $\binom{6}{3} / 2 = 10$ ways: the natural grouping by sensor (P01) and nine mixed partitions, each obtained by swapping one accelerometer axis with one gyroscope axis. All partitions are trained with the **same** architecture, so the number of parameters is identical for the 10 partitions (verified by a test): any difference comes from the grouping or from training randomness, not from capacity.
 
 ```mermaid
-flowchart LR
-    X["6 variables<br/>a_x a_y a_z g_x g_y g_z"] --> P{"partition<br/>P01 … P10"}
-    P --> V1["view 1<br/>128 × 3"] --> E1["specific encoder E1"] --> H1["sequence<br/>T' × 64"]
-    P --> V2["view 2<br/>128 × 3"] --> E2["specific encoder E2"] --> H2["sequence<br/>T' × 64"]
-    H1 --> CAT["concatenate channels<br/>T' × 128"]
-    H2 --> CAT
-    CAT --> S["shared encoder S"] --> C["classifier<br/>6 logits"]
+flowchart TB
+    X["6 variables: a_x, a_y, a_z, g_x, g_y, g_z"] --> P(["partition P01 … P10<br/>two views of 3 variables"])
+    P --> V1["view 1 · 128 × 3"]
+    P --> V2["view 2 · 128 × 3"]
+    V1 --> E1["specific encoder E1<br/>sequence T' × 64"]
+    V2 --> E2["specific encoder E2<br/>sequence T' × 64"]
+    E1 --> CAT["concatenate channels · T' × 128"]
+    E2 --> CAT
+    CAT --> S["shared encoder S · vector of 64"]
+    S --> C["classifier · 6 logits"]
 ```
 
 - **VGS-CNN:** E1, E2 = CNN encoders (`T' = 16`); S = Conv1d (128 → 64, kernel 3) → BatchNorm → ReLU → average over time.
