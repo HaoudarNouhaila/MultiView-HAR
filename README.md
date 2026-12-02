@@ -4,7 +4,7 @@ Classification multi-vue de séries temporelles multivariées issues de capteurs
 
 Le projet compare des architectures CNN 1D et LSTM, trois stratégies de fusion (Early, Intermediate, Late) et une étude du regroupement des variables (*Variable Grouping Study*) : les 10 façons de répartir les six variables inertielles en deux vues de trois, dont un regroupement guidé par les relations statistiques entre variables.
 
-> **Statut : Phase 5 terminée (baseline B01).** Seuls des résultats de validation sont disponibles ; le test est réservé à l'évaluation finale (Phase 11). B01 (régression logistique sur 82 caractéristiques statistiques) : macro-F1 de validation 0,9069 ([rapport](docs/phase5_report.md)).
+> **Statut : Phase 5 terminée (baseline B01) ; Phases 6 à 10 préparées, campagne GPU à exécuter.** Seuls des résultats de validation sont disponibles ; le test est réservé à l'évaluation finale (Phase 11). B01 (régression logistique sur 82 caractéristiques statistiques) : macro-F1 de validation 0,9069 ([rapport](docs/phase5_report.md)). Campagne des Phases 6 à 10 : [docs/training_campaign.md](docs/training_campaign.md).
 
 ## Questions de recherche
 
@@ -76,7 +76,8 @@ MultiView-HAR/
 │   ├── phase2_report.md    # rapport de l'analyse exploratoire (Phase 2)
 │   ├── phase3_report.md    # rapport du prétraitement (Phase 3)
 │   ├── phase4_report.md    # rapport du pipeline PyTorch (Phase 4)
-│   └── phase5_report.md    # rapport de la baseline B01 (Phase 5)
+│   ├── phase5_report.md    # rapport de la baseline B01 (Phase 5)
+│   └── training_campaign.md  # inventaire et exécution de la campagne GPU (Phases 6 à 10)
 ├── notebooks/              # notebooks numérotés par étape
 │   ├── 01_data_overview.ipynb                # exploration initiale (Phase 1)
 │   ├── 02_distributions_and_subjects.ipynb   # distributions, échelles, effet participant (Phase 2.1)
@@ -87,7 +88,8 @@ MultiView-HAR/
 │   ├── 07_preprocessing.ipynb                # standardisation, encodage, contrôles de fuite (Phase 3)
 │   ├── 08_pipeline_checks.ipynb              # vérifications et smoke tests du pipeline PyTorch (Phase 4)
 │   ├── 09_colab_setup.ipynb                  # préparation et vérification d'une session Colab GPU (Phase 4)
-│   └── 10_baselines.ipynb                    # baseline B01 : caractéristiques, grilles, sélection (Phase 5)
+│   ├── 10_baselines.ipynb                    # baseline B01 : caractéristiques, grilles, sélection (Phase 5)
+│   └── 11_training_campaign_colab.ipynb      # campagne GPU automatique des Phases 6 à 10 (Colab)
 ├── results/
 │   ├── figures/            # figures retenues (versionnées)
 │   ├── tables/             # tableaux de résultats (versionnés)
@@ -135,7 +137,7 @@ Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme
 
 ## Exécution sur Google Colab (GPU)
 
-Les entraînements sont exécutés sur Google Colab avec `notebooks/09_colab_setup.ipynb` : vérification du GPU, montage de Google Drive (dossier des runs désigné par `MULTIVIEW_HAR_RUNS`), récupération du dépôt privé par un jeton GitHub en lecture seule stocké dans les secrets Colab (`GITHUB_TOKEN`, jamais écrit ni affiché), régénération des données prétraitées avec contrôle des empreintes SHA-256, suite de tests et smoke test en CUDA. Procédure détaillée : `docs/phase4_report.md`, section 7.
+Les entraînements sont exécutés sur Google Colab avec `notebooks/09_colab_setup.ipynb` : vérification du GPU, montage de Google Drive (dossier des runs désigné par `MULTIVIEW_HAR_RUNS`), récupération du dépôt privé par un jeton GitHub en lecture seule stocké dans les secrets Colab (`GITHUB_TOKEN`, jamais écrit ni affiché), régénération des données prétraitées avec contrôle des empreintes SHA-256, suite de tests et smoke test en CUDA. Procédure détaillée : `docs/phase4_report.md`, section 7. La campagne des Phases 6 à 10 (196 entraînements, reprise automatique, sauvegarde sur Google Drive) se lance avec `notebooks/11_training_campaign_colab.ipynb` : voir `docs/training_campaign.md`.
 
 Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà installé. Vérifier simplement les versions avec `python -m pytest tests/test_environment.py`.
 
@@ -149,11 +151,11 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 | 3 | Prétraitement et partitions | terminée |
 | 4 | Préparation PyTorch | terminée (validée sur GPU Colab) |
 | 5 | Baseline Machine Learning | terminée (validation) |
-| 6 | Architectures mono-vue (E01–E04) | à faire |
-| 7 | Early Fusion (E05–E06) | à faire |
-| 8 | Intermediate Fusion (E07–E08) | à faire |
-| 9 | Late Fusion (E09–E10) | à faire |
-| 10 | Étude du regroupement des variables (VGS) | à faire |
+| 6 | Architectures mono-vue (E01–E04) | préparée, exécution GPU en attente |
+| 7 | Early Fusion (E05–E06) | préparée, exécution GPU en attente |
+| 8 | Intermediate Fusion (E07–E08) | préparée, exécution GPU en attente |
+| 9 | Late Fusion (E09–E10) | préparée, dépend des expériences E01–E04 |
+| 10 | Étude du regroupement des variables (VGS) | préparée, exécution GPU en attente |
 | 11 | Benchmarking expérimental | à faire |
 | 12 | Analyse des résultats | à faire |
 | 13 | Documentation finale | à faire |
