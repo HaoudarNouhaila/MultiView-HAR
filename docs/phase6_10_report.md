@@ -85,7 +85,7 @@ Durée d'une epoch (entraînement + validation) : 0,50 à 0,56 s (mono-vue et fu
 
 ## 6. Décisions figées pour la Phase 11
 
-Fichier : `results/tables/phase11/frozen_selection.json` (SHA-256 `8e4dae75…a5bb30`), produit à partir de la validation seule : configuration et checkpoints des 84 runs principaux (meilleure epoch, empreinte des prédictions de validation), poids des fusions tardives, meilleur mono-vue (E01, E03), meilleure fusion (E07, E08), $P_{val}$ (P04 pour VGS-CNN, P02 pour VGS-LSTM), meilleur réseau (VGS-CNN-P04), B01. Plan d'analyse : protocole, section 9.1.
+Fichier : `results/tables/phase11/frozen_selection.json` (SHA-256 du fichier versionné `5bbb2fd6…6de1`), produit à partir de la validation seule : configuration et checkpoints des 84 runs principaux (meilleure epoch, empreinte des prédictions de validation), poids des fusions tardives, meilleur mono-vue (E01, E03), meilleure fusion (E07, E08), $P_{val}$ (P04 pour VGS-CNN, P02 pour VGS-LSTM), meilleur réseau (VGS-CNN-P04), B01. Plan d'analyse : protocole, section 9.1.
 
 ## 7. Limites
 

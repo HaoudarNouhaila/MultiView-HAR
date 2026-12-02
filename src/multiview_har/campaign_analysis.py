@@ -505,7 +505,8 @@ def analyse(source: Path, work: Path, tables: Path = TABLES, figures: Path = FIG
     frozen = frozen_selection(campaign, summary)
     if frozen_path is not None:
         Path(frozen_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(frozen_path).write_text(json.dumps(frozen, indent=2) + "\n", encoding="utf-8")
+        # LF line endings on every system: the SHA-256 of the file equals that of the versioned file
+        Path(frozen_path).write_bytes((json.dumps(frozen, indent=2) + "\n").encode("utf-8"))
     return {"checks": checks, "summary": summary, "vgs": vgs, "vgs_statistics": vgs_statistics, "frozen": frozen}
 
 
