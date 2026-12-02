@@ -357,3 +357,8 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Décisions figées :** `results/tables/phase11/frozen_selection.json` (SHA-256 `8e4dae75f5c190b33684b6e50cdde0777eaa98ed8cac00bb626073eacea5bb30`), produit à partir de la validation : meilleur mono-vue E01 / E03, meilleure fusion E07 / E08, $P_{val}$ P04 / P02, $P_{stat}$ P01, meilleur réseau VGS-CNN-P04, poids des fusions tardives, B01 ($C$ = 0,1).
 - **Outils :** `src/multiview_har/final_evaluation.py` (contrôles sur la validation, évaluation unique du test, coûts sur un même GPU et un même CPU, marqueur de fin) ; `src/multiview_har/final_analysis.py` (analyses du plan) ; `notebooks/14_final_evaluation_colab.ipynb` ; `tests/test_final_evaluation.py` (7 tests sur données synthétiques).
 - **Test :** aucune prédiction n'a été calculée sur le test officiel ; l'évaluation est réalisée sur Colab, où se trouvent les checkpoints, après la publication de ce plan.
+
+## 2026-12-02 — Correction : empreinte SHA-256 du fichier des décisions figées
+
+- L'empreinte consignée dans l'entrée « Phase 11 : plan figé avant tout accès au test » (`8e4dae75…`) correspond à la copie locale écrite sous Windows avec des fins de ligne CRLF ; le fichier versionné, de contenu identique, est en LF. **Empreinte de référence (fichier versionné) : `5bbb2fd64a526cb624a1574b6fc2b5c5bdd4bd603798e1ac2ab41694dd1f6de1`**, identique à celle du fichier servi par GitHub.
+- Le fichier est désormais écrit en LF sur tous les systèmes ; régénéré à partir de la campagne, il est inchangé (même empreinte). Aucune décision n'a été modifiée et le test n'a pas été consulté.

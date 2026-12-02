@@ -1,0 +1,2 @@
+# Frozen decisions of Phase 11: LF on every system, so that their SHA-256 is the same everywhere
+results/tables/phase11/frozen_selection.json text eol=lf
