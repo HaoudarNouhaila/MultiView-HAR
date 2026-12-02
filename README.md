@@ -35,7 +35,7 @@ Les données ne sont pas versionnées dans ce dépôt (voir `data/`).
 
 ## Analyse exploratoire : principaux constats (Phase 2)
 
-Constats descriptifs, obtenus sur les 16 participants d'entraînement ; ils orientent les hypothèses sans remplacer les expériences.
+Constats descriptifs, obtenus sur les 16 participants d'entraînement ; ils orientent les hypothèses sans remplacer les expériences. Rapport détaillé : [docs/phase2_report.md](docs/phase2_report.md).
 
 - L'accéléromètre informe surtout par son niveau (orientation de la gravité : 44 % à 74 % de sa variance expliqués par l'activité), le gyroscope par sa dynamique interne aux fenêtres (79 % à 98 % de sa variance) — [notebook 02](notebooks/02_distributions_and_subjects.ipynb).
 - Période du pas ≈ 0,56–0,60 s et du cycle de marche ≈ 1,10–1,19 s ; filtres documentés (20 Hz, séparation de la gravité à 0,3 Hz) vérifiés — [notebook 03](notebooks/03_frequency_analysis.ipynb).
@@ -70,7 +70,8 @@ MultiView-HAR/
 │   └── processed/          # tenseurs préparés (non versionné)
 ├── docs/
 │   ├── protocol.md         # protocole scientifique et hypothèses
-│   └── experiment_log.md   # journal des décisions et des résultats
+│   ├── experiment_log.md   # journal des décisions et des résultats
+│   └── phase2_report.md    # rapport de l'analyse exploratoire (Phase 2)
 ├── notebooks/              # notebooks numérotés par étape
 │   ├── 01_data_overview.ipynb                # exploration initiale (Phase 1)
 │   ├── 02_distributions_and_subjects.ipynb   # distributions, échelles, effet participant (Phase 2.1)

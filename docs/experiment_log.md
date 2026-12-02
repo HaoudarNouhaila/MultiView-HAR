@@ -200,3 +200,37 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Hypothèses précisées (énoncés du protocole inchangés) :** H1 plausible, surtout pour les postures ; gain de fusion (H2) le plus plausible entre activités dynamiques et pour SITTING / STANDING ; échelles temporelles utiles de 28 à 57 mesures (H3) ; P01 attendu parmi les meilleures partitions si la logique de cohésion prévaut (H6, H7).
 - **Éléments transmis à la Phase 3 (décisions à y prendre) :** standardisation par variable avec les statistiques des 16 participants d'entraînement plutôt qu'une normalisation par l'IQR ; pas de centrage par fenêtre ; pas d'écrêtage par défaut des valeurs extrêmes du gyroscope ; respect de la convention de signe du gyroscope pour toute transformation physique des signaux ; contrôle des proportions de classes de la validation (déjà assuré par la règle de la Phase 2.0).
 - **Documentation :** README (statut, découpage, principaux constats, structure, avancement) et protocole (sections 3, 4, 5.3, 5.5 et 12) mis à jour.
+
+## 2026-12-02 — Réécriture des métadonnées d'auteur avant la première publication
+
+- **Motif :** protéger l'adresse électronique personnelle avant la création du dépôt distant. Aucun commit n'avait encore été publié.
+- **Opérations :** sauvegarde complète de l'historique (bundle Git conservé localement hors du dépôt, non publié) ; adresse « noreply » du compte GitHub configurée pour ce seul dépôt ; remplacement de l'adresse d'auteur et de committer dans les 15 commits des branches `main`, `phase-1/data-loading` et `phase-2/eda` (`git filter-branch --env-filter`) ; suppression des références de secours internes (`refs/original/*`).
+- **Vérifications :** pour les 15 commits, l'objet réécrit est identique à l'original après substitution de l'adresse et des empreintes des parents : arbres identiques (fichiers, notebooks et résultats inchangés octet par octet), mêmes noms, dates, messages et structure de branches ; suite de tests 66/66 réussie après réécriture.
+- **Correspondance des empreintes** (les entrées antérieures du journal citent les anciennes empreintes `b8b8df1` et `e1ada02`) :
+
+| Ancienne | Nouvelle | Commit |
+|---|---|---|
+| `b8b8df1` | `7c675c7` | Phase 0: project structure, environment and scientific protocol |
+| `a0248a3` | `3bc3f95` | Phase 1.2a: data loading module |
+| `11450f6` | `baeab05` | Phase 1.2b: automated data loading tests |
+| `4353d46` | `131feb9` | Phase 1.2c: reproducible dataset download |
+| `db49a46` | `55b7905` | Phase 1.2d: data overview notebook and exploration log |
+| `d3f0204` | `37918dd` | Phase 1: README update and phase closure |
+| `e1ada02` | `a052579` | Merge Phase 1: data loading and initial exploration |
+| `68b3c01` | `ef568ed` | Phase 2.0: subject-wise training/validation split |
+| `7f50b5d` | `93dadcd` | Phase 2.1: distributions, scales and participant effect |
+| `a8a38c6` | `0cb5076` | Phase 2.2: frequency analysis and time scales |
+| `e615048` | `5a79728` | Phase 2.3: consistency of the accelerometer and gyroscope axes |
+| `7082a6d` | `4c7fdd8` | Phase 2.4: variable dependencies and cohesion score |
+| `bad6299` | `a0d9265` | Phase 2.5: discriminative complementarity of the views |
+| `345e727` | `c3d7ce7` | Phase 2.6: exploratory analysis synthesis and documentation |
+| `f4d2d7b` | `984997f` | Merge Phase 2: exploratory data analysis |
+
+## 2026-12-02 — Note de traçabilité et déclaration d'utilisation de l'IA
+
+- Deux entrées du 2026-12-01 (Phase 0.3 : structure du projet ; fichiers exclus du versionnement) mentionnent `CLAUDE.md`, `CLAUDE.local.md` et le dossier `.claude/`. Il s'agit des fichiers de configuration locaux d'un assistant de programmation fondé sur l'IA, utilisé pendant le projet. Ils ne sont pas versionnés (exclusion par `.gitignore`, conservée). Ces entrées sont maintenues sans modification, conformément au caractère chronologique du journal.
+- **Déclaration d'utilisation de l'IA :** le code, les analyses et la documentation ont été produits avec l'assistance d'un outil d'IA générative, sous la direction de l'autrice, qui a défini les objectifs et le protocole, et validé les choix méthodologiques et les résultats. Tous les résultats rapportés proviennent d'exécutions réelles et reproductibles (notebooks et tests). Cette déclaration est à compléter selon les obligations propres à l'établissement.
+
+## 2026-12-02 — Rapport de la Phase 2
+
+- **Fichier créé :** `docs/phase2_report.md` — méthodes, formules, résultats réellement obtenus, figures, interprétations, limites et implications pour les phases suivantes, rédigé à partir des sorties des notebooks 02 à 06.
