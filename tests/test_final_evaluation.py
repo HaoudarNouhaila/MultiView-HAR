@@ -74,7 +74,8 @@ def test_reproduction_check_accepts_only_numerical_differences():
     flipped = clear.copy()
     flipped[1, :2] = [0.1, 0.7]
     assert not reproduction_check(flipped, clear)["passed"]                     # real disagreement
-    assert not reproduction_check(stored + 1e-3, stored)["passed"]              # beyond the tolerance
+    shifted = reproduction_check(stored + 1e-3, stored)                         # same decisions: reported only
+    assert shifted["passed"] and shifted["max_probability_difference"] == pytest.approx(1e-3)
 
 
 # --- Campaign analysis, final evaluation and final analysis ---------------------------------------------
@@ -113,7 +114,7 @@ def test_campaign_verification_passes_on_a_consistent_campaign(evaluated):
 def test_final_evaluation_runs_once_after_validation_checks(evaluated):
     base, result = evaluated["base"], evaluated["result"]
     assert (base / "phase11" / MARKER).exists() and (base / "phase11.zip").exists()
-    assert result["checkpoints"]["passed"].all() and len(result["checkpoints"]) == 6
+    assert result["checkpoints"]["passed"].all() and len(result["checkpoints"]) == 6 + 3  # 6 runs + 3 late fusions
     assert (result["checkpoints"]["windows_with_different_class"] == 0).all()        # same hardware: identical
     root = evaluated["root"]
     assert len(list(root.glob("*/main/seed*/checkpoint_best.pt"))) == 6               # main runs only
