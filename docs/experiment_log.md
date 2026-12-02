@@ -127,3 +127,9 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Interprétation (hypothèses à confirmer expérimentalement) :** la distinction statique / dynamique semble accessible à partir de caractéristiques simples ; la distinction SITTING / STANDING pourrait constituer la principale difficulté ; `gyro_norm_mean` ne différencie pas les postures, ce qui suggère qu'un modèle fondé sur le seul gyroscope pourrait les confondre (RQ1).
 - **Conséquences méthodologiques :** la mesure du chevauchement confirme le choix d'une validation par participant ; analyses statistiques au niveau des participants ou des graines plutôt que des fenêtres. À trancher en Phase 3 : standardisation par canal avec les statistiques d'entraînement, sans centrage par fenêtre susceptible d'effacer l'information d'orientation ; contrôle des proportions de classes de la validation ; pondération éventuelle des classes, décidée sur les effectifs du train.
 - **Limites :** exploration conduite sur les 21 participants du train, futurs participants de validation inclus ; AUC descriptives, sans évaluation sur des participants inconnus ; `tilt_x` ne résume qu'une composante de l'orientation de la gravité.
+
+## 2026-12-02 — Phase 1 : clôture
+
+- **Tests :** suite complète 36/36 réussie en 6,1 s (local CPU, dataset présent).
+- **README :** statut, vérification empirique du chevauchement, enregistrement du kernel et réexécution des notebooks, tableau d'avancement.
+- **Décision :** fusion de `phase-1/data-loading` dans `main` par un commit de fusion (`--no-ff`), afin de conserver dans l'historique les sous-étapes 1.2a à 1.2d et la frontière de la phase. Aucun dépôt distant.
