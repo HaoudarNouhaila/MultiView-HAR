@@ -4,7 +4,7 @@ Classification multi-vue de séries temporelles multivariées issues de capteurs
 
 Le projet compare des architectures CNN 1D et LSTM, trois stratégies de fusion (Early, Intermediate, Late) et une étude du regroupement des variables (*Variable Grouping Study*) : les 10 façons de répartir les six variables inertielles en deux vues de trois, dont un regroupement guidé par les relations statistiques entre variables.
 
-> **Statut : Phase 1 terminée (collecte et compréhension des données).** Aucun modèle n'a encore été entraîné : aucun résultat de classification n'est disponible.
+> **Statut : Phase 2 terminée (analyse exploratoire).** Aucun modèle n'a encore été entraîné : aucun résultat de classification n'est disponible.
 
 ## Questions de recherche
 
@@ -29,7 +29,19 @@ Seuls les fichiers **Inertial Signals** (déjà filtrés et segmentés par les a
 | Vue 1 — accéléromètre | `total_acc_x`, `total_acc_y`, `total_acc_z` | g | (N, 128, 3) |
 | Vue 2 — gyroscope | `body_gyro_x`, `body_gyro_y`, `body_gyro_z` | rad/s | (N, 128, 3) |
 
+**Découpage :** les 21 participants du train officiel sont répartis en 16 participants d'entraînement et 5 participants de validation (8, 14, 21, 25, 27), selon une règle fixée avant toute analyse (`src/multiview_har/splits.py`) ; les 9 participants du test officiel ne sont évalués qu'une fois, en fin de campagne (protocole, section 4).
+
 Les données ne sont pas versionnées dans ce dépôt (voir `data/`).
+
+## Analyse exploratoire : principaux constats (Phase 2)
+
+Constats descriptifs, obtenus sur les 16 participants d'entraînement ; ils orientent les hypothèses sans remplacer les expériences.
+
+- L'accéléromètre informe surtout par son niveau (orientation de la gravité : 44 % à 74 % de sa variance expliqués par l'activité), le gyroscope par sa dynamique interne aux fenêtres (79 % à 98 % de sa variance) — [notebook 02](notebooks/02_distributions_and_subjects.ipynb).
+- Période du pas ≈ 0,56–0,60 s et du cycle de marche ≈ 1,10–1,19 s ; filtres documentés (20 Hz, séparation de la gravité à 0,3 Hz) vérifiés — [notebook 03](notebooks/03_frequency_analysis.ipynb).
+- Les axes du gyroscope suivent le même ordre que ceux de l'accéléromètre, avec une convention de signe de rotation inversée — [notebook 04](notebooks/04_sensor_frame_consistency.ipynb).
+- Le regroupement le plus cohésif selon les dépendances statistiques est le regroupement naturel par capteur (P01), de façon stable entre participants ; c'est aussi celui dont les vues sont le moins redondantes — [notebook 05](notebooks/05_variable_dependencies.ipynb).
+- Avec des descripteurs simples, l'accéléromètre sépare chaque paire d'activités au moins aussi bien que le gyroscope ; la variabilité entre participants est la principale difficulté, notamment pour SITTING / STANDING — [notebook 06](notebooks/06_view_complementarity.ipynb).
 
 ## Expériences prévues
 
@@ -60,7 +72,12 @@ MultiView-HAR/
 │   ├── protocol.md         # protocole scientifique et hypothèses
 │   └── experiment_log.md   # journal des décisions et des résultats
 ├── notebooks/              # notebooks numérotés par étape
-│   └── 01_data_overview.ipynb  # exploration initiale des données (Phase 1)
+│   ├── 01_data_overview.ipynb                # exploration initiale (Phase 1)
+│   ├── 02_distributions_and_subjects.ipynb   # distributions, échelles, effet participant (Phase 2.1)
+│   ├── 03_frequency_analysis.ipynb           # spectres, cadence, filtres documentés (Phase 2.2)
+│   ├── 04_sensor_frame_consistency.ipynb     # repère commun accéléromètre / gyroscope (Phase 2.3)
+│   ├── 05_variable_dependencies.ipynb        # dépendances et score de cohésion des partitions (Phase 2.4)
+│   └── 06_view_complementarity.ipynb         # complémentarité discriminante des vues (Phase 2.5)
 ├── results/
 │   ├── figures/            # figures retenues (versionnées)
 │   ├── tables/             # tableaux de résultats (versionnés)
@@ -83,7 +100,7 @@ py -3.12 -m venv .venv
 
 ### Notebooks
 
-Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme kernel Jupyter. La seconde commande réexécute un notebook de haut en bas et régénère ses sorties :
+Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme kernel Jupyter. La seconde commande réexécute un notebook de haut en bas et régénère ses sorties (même commande pour les notebooks 02 à 06, qui écrivent aussi leurs figures et tables dans `results/figures/phase2/` et `results/tables/phase2/`) :
 
 ```powershell
 .\.venv\Scripts\python.exe -m ipykernel install --user --name multiview-har --display-name "Python 3.12 (MultiView-HAR)"
@@ -102,7 +119,7 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 |---|---|---|
 | 0 | Initialisation | terminée |
 | 1 | Collecte et compréhension des données | terminée |
-| 2 | Analyse exploratoire | à faire |
+| 2 | Analyse exploratoire | terminée |
 | 3 | Prétraitement et partitions | à faire |
 | 4 | Préparation PyTorch | à faire |
 | 5 | Baseline Machine Learning | à faire |

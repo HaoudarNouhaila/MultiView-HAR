@@ -1,0 +1,16 @@
+pair,acc: best descriptor,acc: pooled AUC,acc: within-participant AUC (median),gyro: best descriptor,gyro: pooled AUC,gyro: within-participant AUC (median),redundancy |rho_s|,participants acc > gyro,sign test p
+WALK-UP,a_x_mean,0.8741,0.9697,g_y_log_power_high,0.7633,0.9241,0.2387,12/16,0.07681
+WALK-DOWN,a_x_std,0.9683,0.9994,g_z_log_power_high,0.7216,0.839,0.6079,16/16,3.052e-05
+WALK-SIT,a_x_std,1,1,g_y_log_power_high,0.9999,1,0.8939,1/1,1
+WALK-STAND,a_x_std,1,1,g_z_std,0.9999,1,0.915,1/1,1
+WALK-LAY,a_x_mean,1,1,g_y_std,1,1,0.7097,0/0,
+UP-DOWN,a_x_std,0.9196,0.9918,g_z_log_power_high,0.8339,0.9497,0.683,14/16,0.004181
+UP-SIT,a_x_std,1,1,g_x_log_power_high,0.9995,1,0.9119,0/0,
+UP-STAND,a_x_std,1,1,g_y_std,0.9997,1,0.8989,1/1,1
+UP-LAY,a_x_mean,1,1,g_y_std,0.9999,1,0.7021,0/0,
+DOWN-SIT,a_x_std,1,1,g_y_log_power_high,1,1,0.902,1/1,1
+DOWN-STAND,a_x_std,1,1,g_y_std,1,1,0.9055,0/0,
+DOWN-LAY,a_x_mean,1,1,g_y_std,1,1,0.6614,0/0,
+SIT-STAND,a_y_mean,0.9205,1,g_x_log_power_low,0.769,0.7968,0.3726,13/16,0.02127
+SIT-LAY,a_x_mean,1,1,g_x_log_power_high,0.6212,0.6404,0.1944,16/16,3.052e-05
+STAND-LAY,a_x_mean,1,1,g_x_log_power_low,0.6808,0.7681,0.2614,16/16,3.052e-05

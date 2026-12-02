@@ -85,16 +85,16 @@ Chaque hypothèse précise : l'énoncé testé, la justification a priori, les e
 - **Physique :** pour un vecteur fixe dans le repère terrestre (la gravité), sa projection dans le repère du téléphone évolue selon $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$. Une rotation autour de l'axe x modifie donc la gravité mesurée sur les axes y et z (et de même par permutation des axes).
 - **Conséquence :** les partitions P02, P06 et P10 (échange d'axes de même indice) regroupent une vitesse angulaire avec les deux axes d'accélération qu'elle fait varier — par exemple $\{a_y, a_z, g_x\}$.
 - **Question :** ces 3 partitions se distinguent-elles des 6 autres partitions mixtes ? Analyse **exploratoire** (3 contre 6 partitions, puissance très faible), présentée comme telle.
-- **Prérequis à vérifier en Phase 1 :** les axes de l'accéléromètre et du gyroscope sont exprimés dans le même repère du téléphone.
+- **Prérequis :** les axes de l'accéléromètre et du gyroscope sont exprimés dans le même repère du téléphone. **Vérifié en Phase 2.3 (2026-12-02)** : parmi les 48 permutations signées des axes du gyroscope, (−x, −y, −z) est la plus compatible avec $\dot{\mathbf{g}} = -\boldsymbol{\omega} \times \mathbf{g}$ (16 participants d'entraînement ; r = 0,302 après filtrage à 0,5 Hz ; meilleure pour 13 participants sur 16). L'ordre des axes est donc identique pour les deux capteurs ; seule la convention de signe de la vitesse angulaire est inversée, ce qui ne modifie pas le couplage exploité par P02, P06 et P10 (`notebooks/04_sensor_frame_consistency.ipynb`).
 
 ## 4. Données et découpage train / validation / test
 
 - **Source :** UCI HAR, fichiers Inertial Signals. Vue 1 : `total_acc` (N, 128, 3). Vue 2 : `body_gyro` (N, 128, 3). Early Fusion : concaténation sur l'axe des canaux (N, 128, 6).
 - **Test :** test officiel (participants disjoints du train officiel), conservé intact et évalué **une seule fois**, en fin de campagne.
-- **Validation :** sous-ensemble de participants du train officiel, disjoint du reste du train. Nombre de participants et méthode de sélection : *à décider en Phase 3*.
+- **Validation :** 5 participants du train officiel (8, 14, 21, 25, 27 ; 1 797 fenêtres), disjoints des 16 participants d'entraînement (5 555 fenêtres). Règle de sélection, fixée en Phase 2.0 (2026-12-02) avant toute statistique de l'analyse exploratoire : parmi les $\binom{21}{5} = 20\,349$ ensembles possibles, conserver la moitié la plus représentative (distance en variation totale entre les distributions de classes de la validation et de l'entraînement inférieure ou égale à la médiane, 0,0224), puis tirer un ensemble au hasard avec la graine 0 ; distance obtenue : 0,0198. Implémentation : `src/multiview_har/splits.py`.
 - **Interdit :** toute séparation aléatoire des fenêtres (des fenêtres successives partagent 50 % de leurs échantillons, ce qui provoquerait une fuite de données).
 - **Statistiques ajustées sur le train uniquement :** paramètres de normalisation, matrice de corrélation servant au regroupement guidé (section 5.3), et toute autre statistique utilisée pour une décision de modélisation.
-- **Normalisation :** nécessité *à décider en Phase 3*. Point d'attention pour la VGS : sans standardisation par canal, une vue mixte mélange des grandeurs d'unités et d'échelles différentes (g et rad/s), et l'effet du regroupement serait confondu avec un effet d'échelle. Le prétraitement retenu est appliqué de façon identique à toutes les expériences.
+- **Normalisation :** nécessité *à décider en Phase 3*. Point d'attention pour la VGS : sans standardisation par canal, une vue mixte mélange des grandeurs d'unités et d'échelles différentes (g et rad/s), et l'effet du regroupement serait confondu avec un effet d'échelle. Le prétraitement retenu est appliqué de façon identique à toutes les expériences. Éléments issus de la Phase 2.1, à trancher en Phase 3 : la standardisation par variable avec les statistiques des 16 participants d'entraînement paraît plus adaptée qu'une normalisation par l'IQR (rapport écart-type / IQR de 2,7 à 3,6 pour le gyroscope, proche de 1 pour l'accéléromètre) ; un centrage par fenêtre effacerait l'information d'orientation.
 
 ## 5. Étude du regroupement des variables (Variable Grouping Study, VGS)
 
@@ -139,15 +139,15 @@ Vue 2 (B, 128, 3) → [Encodeur spécifique E2] → H2 (B, T', d) ─┘
 
 ### 5.3 Regroupement guidé par les relations statistiques
 
-- **Données :** participants du train uniquement (après le découpage de la Phase 3), jamais la validation ni le test.
+- **Données :** les 16 participants d'entraînement uniquement (découpage fixé en Phase 2.0, section 4), jamais la validation ni le test.
 - **Mesure principale :** matrice des corrélations de Pearson en valeur absolue $|\rho_{ij}|$ entre les 6 variables, calculée sur l'ensemble des échantillons temporels des fenêtres d'entraînement.
 - **Score de cohésion d'une partition** $P = (V_1, V_2)$ : somme des dépendances à l'intérieur de chaque vue (3 paires par vue, 6 paires au total) :
 
 $$S(P) = \sum_{\{i,j\} \subset V_1} |\rho_{ij}| + \sum_{\{i,j\} \subset V_2} |\rho_{ij}|$$
 
-- **Sélection :** $P_{stat} = \arg\max_P S(P)$, par recherche exhaustive sur les 10 partitions. $P_{stat}$ peut coïncider avec P01 : c'est un résultat possible et valide.
+- **Sélection :** $P_{stat} = \arg\max_P S(P)$, par recherche exhaustive sur les 10 partitions. $P_{stat}$ peut coïncider avec P01 : c'est un résultat possible et valide. **Résultat (Phase 2.4, 2026-12-02) :** $P_{stat}$ = P01 ($S$ = 2,220 contre 0,705 à 1,104 pour les partitions mixtes ; P01 retenue dans 100 % de 2 000 tirages bootstrap par participant et pour toutes les variantes ci-dessous).
 - **Exemple avec des valeurs fictives :** si toutes les paires d'un même capteur avaient $|\rho| = 0{,}5$ et toutes les paires entre capteurs $|\rho| = 0{,}1$, alors $S(P01) = 6 \times 0{,}5 = 3{,}0$, tandis que pour P02 : $\{a_y, a_z, g_x\}$ donne $0{,}5 + 0{,}1 + 0{,}1 = 0{,}7$ et $\{a_x, g_y, g_z\}$ donne $0{,}1 + 0{,}1 + 0{,}5 = 0{,}7$, soit $S(P02) = 1{,}4$.
-- **Variantes exploratoires :** corrélation de Spearman, information mutuelle, corrélations calculées sur des signaux centrés par fenêtre (pour retirer l'effet de l'orientation moyenne). La liste définitive est fixée à la fin de la Phase 2, avant tout entraînement.
+- **Variantes exploratoires (liste définitive, fixée en Phase 2.4 le 2026-12-02, avant tout entraînement) :** $|\rho|$ de Spearman ; information mutuelle (estimateur des k = 3 plus proches voisins, moyenne de 3 sous-échantillons de 20 000 mesures uniques, graines 0 à 2) ; $|\rho|$ de Pearson intra-fenêtre (signaux centrés par fenêtre) ; $|\rho|$ de Pearson inter-fenêtres (moyennes des fenêtres). Indice complémentaire de redondance entre vues : première corrélation canonique entre les deux vues. Implémentation : `src/multiview_har/dependence.py`, `src/multiview_har/partitions.py` ; résultats : `notebooks/05_variable_dependencies.ipynb`.
 - **Contrainte 3 / 3 :** conservée pour rester comparable aux 10 partitions (même nombre de paramètres). Un regroupement non contraint (par exemple par classification hiérarchique, pouvant produire des groupes 2 / 4) est une extension possible, hors périmètre principal.
 
 ### 5.4 Protocole d'entraînement de la VGS
@@ -161,7 +161,7 @@ $$S(P) = \sum_{\{i,j\} \subset V_1} |\rho_{ij}| + \sum_{\{i,j\} \subset V_2} |\r
 - **Par partition :** moyenne et écart-type du Macro-F1 sur les graines, en validation puis, en fin de campagne, sur le test.
 - **H6 (principal) :** comparaison de la variabilité entre partitions et de la variabilité entre graines. Choix du test à arrêter avant d'examiner le test : si les mêmes graines sont utilisées pour toutes les partitions, les runs sont appariés par graine (architecture identique, donc mêmes poids initiaux et même ordre des batches pour une graine donnée) ; un test pour mesures appariées comme celui de Friedman (blocs = graines) serait alors a priori plus adapté que Kruskal–Wallis, qui suppose des échantillons indépendants.
 - **H6 (secondaire) :** rang de P01 parmi les 10 partitions. Si le regroupement n'avait aucun effet, chaque rang serait également probable : P01 serait premier avec une probabilité de 1/10 = 0,1. Le rang seul ne peut donc pas établir une différence au seuil de 5 %.
-- **H7 :** corrélation de Spearman entre $S(P)$ et le Macro-F1 moyen de validation (n = 10).
+- **H7 :** corrélation de Spearman entre $S(P)$ et le Macro-F1 moyen de validation (n = 10). Complément exploratoire : même corrélation sur les 9 partitions mixtes, dont le classement par $S(P)$ est instable selon le bootstrap par participant (Phase 2.4). $P_{stat}$ coïncidant avec P01, l'énoncé secondaire de H7 est sans objet et les comparaisons confirmatoires sur le test portent sur P01 et $P_{val}$.
 - **Évaluation finale sur le test :** les 10 partitions sont rapportées à titre descriptif ; les comparaisons confirmatoires portent uniquement sur P01, $P_{stat}$ et $P_{val}$ (meilleure partition **en validation**). Aucune sélection n'est faite sur le test.
 - **Références :** l'Early Fusion (E05, E06), qui traite les 6 variables ensemble, sert de référence « sans regroupement ».
 - **Analyses exploratoires :** partitions à axes alignés (P02, P06, P10) contre les 6 autres partitions mixtes ; F1 par activité selon la partition.
@@ -218,3 +218,10 @@ Expériences complémentaires envisagées : vue `body_acc` à la place de `total
 ## 11. Traçabilité
 
 Chaque run enregistre : identifiant d'expérience (et partition pour la VGS), configuration complète, graine, commit Git, environnement (versions des bibliothèques, matériel, GPU), courbes d'apprentissage, checkpoint et métriques. Chaque décision est consignée dans `experiment_log.md`.
+
+## 12. Historique des modifications
+
+- **2026-12-02 (Phase 2.0) :** découpage train / validation par participants avancé de la Phase 3 au début de la Phase 2, afin que toutes les statistiques de l'analyse exploratoire, dont le score de cohésion (section 5.3), soient calculées sans les participants de validation. Sections modifiées : 4 (validation) et 5.3 (données).
+- **2026-12-02 (Phase 2.3) :** résultat de la vérification du repère commun aux deux capteurs ajouté à la section 3 (analyse exploratoire des groupes cinématiquement couplés).
+- **2026-12-02 (Phase 2.4) :** liste définitive des mesures de dépendance et résultat $P_{stat}$ = P01 (section 5.3) ; conséquences pour l'analyse de H7 (section 5.5). Énoncés des hypothèses inchangés.
+- **2026-12-02 (Phase 2.6) :** éléments de l'analyse exploratoire utiles à la décision de normalisation ajoutés à la section 4, sans décision (réservée à la Phase 3).
