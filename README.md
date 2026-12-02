@@ -276,13 +276,4 @@ The dataset is **not redistributed** here: `download_uci_har()` downloads it fro
 | JupyterLab, ipykernel (development) | 4.6.6, 7.4.0 | BSD-3-Clause |
 | pytest (development) | 9.2.0 | MIT |
 
-## AI assistance
 
-The code, analyses and documentation were produced with the assistance of a generative AI coding tool, under the direction of the author, who defined the objectives and the protocol and validated the methodological choices and the results. All reported results come from real, reproducible executions (notebooks and tests); the chronological log records every decision.
-
-## License
-
-- **Code:** the original code of this repository is released under the [MIT License](LICENSE).
-- **Dataset:** the UCI HAR dataset is **not** covered by the MIT License and is not redistributed here; its own terms apply (see [Data license and citation](#data-license-and-citation): attribution, and no commercial use according to the dataset README).
-- **Derived results:** the figures and tables in `results/` are computed from the dataset; reusing them requires crediting the dataset and respecting its terms.
-- **Third-party components:** the dependencies listed above remain under their own licenses and are not redistributed.
