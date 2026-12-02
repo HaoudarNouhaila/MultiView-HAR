@@ -135,7 +135,7 @@ Vue 2 (B, 128, 3) → [Encodeur spécifique E2] → H2 (B, T', d) ─┘
 - **Propriété clé :** chaque vue contient toujours 3 variables, donc le **nombre de paramètres est strictement identique pour les 10 partitions**. Toute différence de performance vient du regroupement (ou de l'aléa d'entraînement), pas de la capacité.
 - **Différence avec E07/E08 :** dans la fusion intermédiaire, chaque encodeur produit un vecteur et un classifieur commun les combine ; ici, la fusion a lieu au niveau des séquences et elle est suivie d'un encodeur partagé. La comparaison VGS-CNN-P01 vs E07 (et VGS-LSTM-P01 vs E08) renseigne sur l'apport de l'encodeur partagé (capacités différentes, documentées).
 - **Choix méthodologique du projet :** « encodeur partagé » désigne un encodeur commun appliqué aux représentations temporelles concaténées des deux vues. Variante non retenue : un même encodeur (poids partagés) appliqué séparément à chaque vue.
-- **Détails** (nombre de couches, tailles d, d_s, T') : *à décider en Phase 10*, sans implémentation avant cette phase.
+- **Détails (fixés le 2026-12-02, avant tout entraînement ; `src/multiview_har/models.py`) :** VGS-CNN : E1, E2 = encodeurs CNN de la section 6 (sortie temporelle `(B, 64, 16)`), concaténation `(B, 128, 16)`, S = Conv1d(128 → 64, noyau 3) + BatchNorm + ReLU + moyenne temporelle ($d_s$ = 64) ; VGS-LSTM : E1, E2 = LSTM à une couche (sortie `(B, 128, 64)`), concaténation `(B, 128, 128)`, S = LSTM à une couche (64) + dernier pas de temps. Paramètres entraînables : 143 686 (VGS-CNN) et 85 382 (VGS-LSTM), identiques pour les 10 partitions (vérifié par un test).
 
 ### 5.3 Regroupement guidé par les relations statistiques
 
@@ -153,8 +153,8 @@ $$S(P) = \sum_{\{i,j\} \subset V_1} |\rho_{ij}| + \sum_{\{i,j\} \subset V_2} |\r
 ### 5.4 Protocole d'entraînement de la VGS
 
 - Pour les 10 partitions : même prétraitement, même architecture, mêmes hyperparamètres, même budget d'entraînement, mêmes graines. Seul le regroupement change.
-- **Politique d'hyperparamètres** (*à décider en Phase 10, après le pilote*) : les régler sur une seule partition (par exemple P01) avantagerait cette partition. Options : (a) même petit budget de recherche pour chaque partition (équitable mais coûteux) ; (b) hyperparamètres fixés une seule fois, sans regarder les résultats VGS d'une partition particulière (moins coûteux ; biais possible en faveur de P01, dont la direction sera documentée).
-- **Budget :** 10 partitions × 3 graines × 2 architectures = 60 entraînements. Le nombre d'entraînements pourra être ajusté après la campagne pilote, selon les durées mesurées (par exemple : priorité à VGS-CNN, VGS-LSTM si le budget le permet). Toute modification est justifiée dans le journal, avant toute évaluation sur le test.
+- **Politique d'hyperparamètres** : les régler sur une seule partition (par exemple P01) avantagerait cette partition. Options : (a) même petit budget de recherche pour chaque partition (équitable mais coûteux) ; (b) hyperparamètres fixés une seule fois, sans regarder les résultats VGS d'une partition particulière (moins coûteux ; biais possible en faveur de P01, dont la direction sera documentée). **Décision (2026-12-02, avant tout entraînement) : option (a)** — chaque partition bénéficie de la même recherche que les expériences E01 à E08 (section 7), pour un coût mesuré par la campagne (section 8) ; c'est l'option qui évite tout avantage a priori à une partition.
+- **Budget :** 10 partitions × 3 graines × 2 architectures = 60 entraînements principaux, plus la recherche de l'option (a) : 10 × 2 × 4 = 80 entraînements à une graine, soit 140 entraînements pour la VGS. Aucune réduction n'est prévue ; toute modification serait justifiée dans le journal, avant toute évaluation sur le test.
 
 ### 5.5 Analyse de la VGS
 
@@ -184,6 +184,13 @@ $$S(P) = \sum_{\{i,j\} \subset V_1} |\rho_{ij}| + \sum_{\{i,j\} \subset V_2} |\r
 | VGS-CNN-P01…P10 | 10 | CNN 1D : encodeurs spécifiques + encodeur partagé + classifieur | partitions P01 à P10 | regroupement des variables |
 | VGS-LSTM-P01…P10 | 10 | LSTM : encodeurs spécifiques + encodeur partagé + classifieur | partitions P01 à P10 | regroupement des variables |
 
+**Architectures des Phases 6 à 10 (fixées le 2026-12-02, avant tout entraînement ; `src/multiview_har/models.py`).**
+- **Encodeur CNN :** 3 blocs [Conv1d (noyau 7, 64 canaux) → BatchNorm → ReLU → MaxPool(2)], sortie temporelle `(B, 64, 16)` ; champ réceptif de 50 mesures (1 s), de l'ordre d'un cycle de marche (Phase 2.2) ; résumé vectoriel par moyenne temporelle.
+- **Encodeur LSTM :** 2 couches unidirectionnelles de 64 unités (dropout 0,2 entre couches) ; résumé = état du dernier pas de temps.
+- **Classifieur :** Dropout(0,3) → couche linéaire vers 6 classes.
+- **Modèles :** mono-vue E01–E04 = encodeur (3 canaux) + classifieur ; fusion précoce E05–E06 = encodeur (6 canaux) + classifieur ; fusion intermédiaire E07–E08 = un encodeur par vue, concaténation des deux résumés, classifieur commun ; fusion tardive E09–E10 = moyenne pondérée des probabilités des modèles mono-vue de même graine (E01 + E02, E03 + E04) ; VGS : section 5.2.
+- **Paramètres entraînables :** CNN mono-vue 59 654, fusion précoce 60 998, fusion intermédiaire 119 302 ; LSTM mono-vue 51 334, fusion précoce 52 102, fusion intermédiaire 102 662 (différences de capacité documentées, contrôle de H2).
+
 **Spécification de B01 (fixée le 2026-12-02, Phase 5.0, avant tout entraînement).**
 - **Caractéristiques (82 par fenêtre, en unités physiques**, obtenues par transformation inverse de la standardisation de la Phase 3) : pour chacune des 6 variables, moyenne, écart-type, minimum, maximum, médiane, IQR, asymétrie, kurtosis en excès, $\log_{10}$ de la puissance entre 0,3 et 3 Hz et entre 3 et 20 Hz (périodogramme de Hann), fréquence dominante entre 0,3 et 20 Hz, moyenne des variations absolues successives (72) ; corrélations intra-fenêtre entre axes d'un même capteur (6) ; moyenne et écart-type de $\lVert a \rVert$ et de $\lVert \omega \rVert$ (4). Chaque caractéristique est calculée fenêtre par fenêtre ; les 561 caractéristiques du dataset ne sont pas utilisées.
 - **Modèles :** régression logistique multinomiale (pénalité L2, caractéristiques standardisées sur l'entraînement), $C \in \{0{,}01 ; 0{,}1 ; 1 ; 10 ; 100\}$ ; Random Forest de 500 arbres, `max_features` ∈ {√p ; 0,3} × `min_samples_leaf` ∈ {1 ; 5 ; 20}, graines 0, 1 et 2.
@@ -195,7 +202,9 @@ Expériences complémentaires envisagées : vue `body_acc` à la place de `total
 
 ## 7. Entraînement et sélection
 
-- **Optimisation :** Adam ou AdamW ; hyperparamètres *à décider en Phase 6* (et Phase 10 pour la VGS).
+- **Optimisation (fixée le 2026-12-02, avant tout entraînement ; `src/multiview_har/experiments.py`) :** AdamW, batch de 64, au plus 60 epochs, patience de 10 epochs, écrêtage de la norme du gradient à 1,0 ; identique pour toutes les expériences entraînées (E01–E08, VGS).
+- **Recherche d'hyperparamètres (même budget pour chaque expérience entraînée, partitions de la VGS comprises) :** taux d'apprentissage ∈ {10⁻³ ; 3·10⁻⁴} × décroissance des poids ∈ {10⁻⁴ ; 10⁻²}, soit 4 configurations, chacune entraînée une fois avec la graine 100 (ces runs constituent la campagne pilote : vérification des modèles et mesure des durées) ; sélection sur le macro-F1 de validation (égalité : première configuration de la grille). Runs principaux : configuration retenue × graines 0, 1 et 2, distinctes de la graine de recherche afin que les scores rapportés ne soient pas ceux qui ont servi à la sélection. Inventaire : 28 expériences entraînées × (4 + 3) = 196 entraînements, et 2 fusions tardives × 3 graines.
+- **Fusion tardive :** poids $w$ du modèle accéléromètre dans {0 ; 0,05 ; … ; 1}, choisi sur le macro-F1 de validation pour chaque graine (égalité : poids le plus proche de 0,5) ; la moyenne simple ($w$ = 0,5) est également rapportée.
 - **Sélection :** hyperparamètres, epoch d'arrêt (early stopping), poids de Late Fusion et partition $P_{val}$ choisis **exclusivement sur la validation**.
 - **Équité :** mêmes découpages pour toutes les expériences ; budgets d'optimisation comparables (même nombre maximal d'epochs, même patience, même effort de recherche d'hyperparamètres).
 - **Late Fusion :** moyenne simple, puis moyenne pondérée dont le poids est choisi sur la validation. Biais connu : cette même validation a servi à l'early stopping des modèles mono-vue, ce qui peut rendre l'estimation de validation légèrement optimiste ; ce biais est documenté.
@@ -209,6 +218,7 @@ Expériences complémentaires envisagées : vue `body_acc` à la place de `total
 - **Métriques secondaires :** Accuracy, Macro-Precision, Macro-Recall, F1 par activité, matrice de confusion, Micro-F1. En classification multi-classe à label unique, le Micro-F1 est égal à l'accuracy ; il est rapporté par complétude.
 - **Coût :** nombre de paramètres entraînables, temps d'entraînement, temps d'inférence.
 - **Conditions de mesure des temps :** le temps d'inférence de tous les modèles est mesuré dans une même session, sur le même matériel, avec la même taille de batch et un nombre de threads fixé. Le nom du GPU est enregistré à chaque run.
+- **Matériel et comparabilité :** B01 est ajustée et chronométrée sur le CPU local, les réseaux sur GPU (Colab) : ces durées ne sont jamais comparées directement. Les durées d'entraînement et le temps d'inférence relevés pendant la campagne (GPU, batch de 256) sont indicatifs ; la comparaison des coûts (RQ5) repose sur une mesure de l'inférence de tous les modèles, B01 comprise, sur un même CPU et, pour les réseaux, sur un même GPU, réalisée en Phase 11.
 - **Agrégation :** moyenne et écart-type sur les graines ; performances par participant de test.
 - **Implémentation (Phase 4) :** `src/multiview_har/metrics.py` (macro-F1, accuracy, macro-précision, macro-rappel, micro-F1, F1 par classe, matrice de confusion ; macro-F1 par participant calculé sur les classes présentes chez ce participant) ; `training.count_parameters` et `training.measure_inference_time` (médiane de 3 passages complets après un passage d'échauffement, taille de batch et nombre de threads enregistrés).
 
@@ -239,3 +249,4 @@ Chaque run enregistre : identifiant d'expérience (et partition pour la VGS), co
 - **2026-12-02 (Phase 3) :** normalisation, type de stockage, disposition des tenseurs et encodage des labels fixés (section 4).
 - **2026-12-02 (Phase 4) :** implémentation de l'entraînement, des métriques et de la traçabilité des runs décrite (sections 7, 8 et 11), sans modification des choix scientifiques.
 - **2026-12-02 (Phase 5.0) :** spécification de B01 fixée avant tout entraînement (section 6).
+- **2026-12-02 (préparation des Phases 6 à 10, avant tout entraînement) :** architectures (sections 5.2 et 6), optimisation, recherche d'hyperparamètres, graines et fusion tardive (section 7), politique d'hyperparamètres de la VGS — option (a) — et budget (section 5.4), comparabilité des coûts entre CPU et GPU (section 8). Énoncés des hypothèses inchangés.
