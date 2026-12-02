@@ -1,0 +1,24 @@
+family,configuration,seed,macro_f1,accuracy,fit_seconds,predict_ms_per_window,model_size
+logistic_regression,{'C': 0.01},,0.894336,0.897051,0.198367,0.00141864,498
+logistic_regression,{'C': 0.1},,0.906946,0.913745,0.207709,0.00114068,498
+logistic_regression,{'C': 1.0},,0.898733,0.90818,0.174334,0.00127963,498
+logistic_regression,{'C': 10.0},,0.891872,0.902615,0.254602,0.00107334,498
+logistic_regression,{'C': 100.0},,0.882065,0.894268,0.323865,0.00115003,498
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 1}",0,0.84282,0.854201,2.81632,0.0431028,175652
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 1}",1,0.835195,0.847524,2.82646,0.0489712,176674
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 1}",2,0.840161,0.851976,3.04574,0.0489944,175732
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 5}",0,0.83924,0.850863,2.99015,0.0489916,121370
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 5}",1,0.832731,0.845298,3.51437,0.0617609,121134
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 5}",2,0.834573,0.846967,4.13615,0.0615289,120976
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 20}",0,0.844913,0.855314,3.41719,0.0680726,63752
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 20}",1,0.841314,0.853088,4.09375,0.0818799,63444
+random_forest,"{'max_features': 'sqrt', 'min_samples_leaf': 20}",2,0.843917,0.856427,4.0524,0.0617334,63644
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 1}",0,0.841256,0.853645,12.5785,0.134619,126180
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 1}",1,0.842656,0.854201,14.3357,0.0686367,126688
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 1}",2,0.84289,0.854201,12.8756,0.127748,126632
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 5}",0,0.835811,0.84808,10.9671,0.107275,91070
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 5}",1,0.837087,0.849193,11.3468,0.151129,90944
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 5}",2,0.836658,0.849193,10.2973,0.061439,90922
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 20}",0,0.822357,0.839176,8.8388,0.0674577,50358
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 20}",1,0.822726,0.840289,9.46907,0.0736098,50256
+random_forest,"{'max_features': 0.3, 'min_samples_leaf': 20}",2,0.821784,0.838063,11.5727,0.106275,50270

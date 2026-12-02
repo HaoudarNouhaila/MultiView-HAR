@@ -4,7 +4,7 @@ Classification multi-vue de séries temporelles multivariées issues de capteurs
 
 Le projet compare des architectures CNN 1D et LSTM, trois stratégies de fusion (Early, Intermediate, Late) et une étude du regroupement des variables (*Variable Grouping Study*) : les 10 façons de répartir les six variables inertielles en deux vues de trois, dont un regroupement guidé par les relations statistiques entre variables.
 
-> **Statut : Phase 4 terminée (pipeline PyTorch).** Aucun modèle n'a encore été entraîné : aucun résultat de classification n'est disponible.
+> **Statut : Phase 5 terminée (baseline B01).** Seuls des résultats de validation sont disponibles ; le test est réservé à l'évaluation finale (Phase 11). B01 (régression logistique sur 82 caractéristiques statistiques) : macro-F1 de validation 0,9069 ([rapport](docs/phase5_report.md)).
 
 ## Questions de recherche
 
@@ -75,7 +75,8 @@ MultiView-HAR/
 │   ├── experiment_log.md   # journal des décisions et des résultats
 │   ├── phase2_report.md    # rapport de l'analyse exploratoire (Phase 2)
 │   ├── phase3_report.md    # rapport du prétraitement (Phase 3)
-│   └── phase4_report.md    # rapport du pipeline PyTorch (Phase 4)
+│   ├── phase4_report.md    # rapport du pipeline PyTorch (Phase 4)
+│   └── phase5_report.md    # rapport de la baseline B01 (Phase 5)
 ├── notebooks/              # notebooks numérotés par étape
 │   ├── 01_data_overview.ipynb                # exploration initiale (Phase 1)
 │   ├── 02_distributions_and_subjects.ipynb   # distributions, échelles, effet participant (Phase 2.1)
@@ -85,7 +86,8 @@ MultiView-HAR/
 │   ├── 06_view_complementarity.ipynb         # complémentarité discriminante des vues (Phase 2.5)
 │   ├── 07_preprocessing.ipynb                # standardisation, encodage, contrôles de fuite (Phase 3)
 │   ├── 08_pipeline_checks.ipynb              # vérifications et smoke tests du pipeline PyTorch (Phase 4)
-│   └── 09_colab_setup.ipynb                  # préparation et vérification d'une session Colab GPU (Phase 4)
+│   ├── 09_colab_setup.ipynb                  # préparation et vérification d'une session Colab GPU (Phase 4)
+│   └── 10_baselines.ipynb                    # baseline B01 : caractéristiques, grilles, sélection (Phase 5)
 ├── results/
 │   ├── figures/            # figures retenues (versionnées)
 │   ├── tables/             # tableaux de résultats (versionnés)
@@ -146,7 +148,7 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 | 2 | Analyse exploratoire | terminée |
 | 3 | Prétraitement et partitions | terminée |
 | 4 | Préparation PyTorch | terminée (validée sur GPU Colab) |
-| 5 | Baseline Machine Learning | à faire |
+| 5 | Baseline Machine Learning | terminée (validation) |
 | 6 | Architectures mono-vue (E01–E04) | à faire |
 | 7 | Early Fusion (E05–E06) | à faire |
 | 8 | Intermediate Fusion (E07–E08) | à faire |

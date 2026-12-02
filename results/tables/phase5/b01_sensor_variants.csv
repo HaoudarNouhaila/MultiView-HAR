@@ -1,0 +1,4 @@
+features,family,configuration,macro_f1_mean,macro_f1_std
+acc + gyro (B01),logistic_regression,{'C': 0.1},0.906946,0
+acc only,logistic_regression,{'C': 0.1},0.868959,0
+gyro only,logistic_regression,{'C': 100.0},0.807696,0
