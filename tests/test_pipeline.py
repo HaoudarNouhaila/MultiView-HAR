@@ -18,8 +18,11 @@ from multiview_har.splits import VALIDATION_SUBJECTS
 from multiview_har.torch_data import (INPUTS, WindowDataset, check_disjoint_subjects, load_verified_arrays,
                                       make_loaders, select_inputs)
 from multiview_har.tracking import RUNS_ENV_VARIABLE, create_run_directory, environment_info, runs_root
-from multiview_har.training import (TrainingConfig, count_parameters, evaluate_split, load_checkpoint,
-                                    measure_inference_time, train)
+from multiview_har.training import (TrainingConfig, count_parameters, evaluate, evaluate_split, load_checkpoint,
+                                    measure_inference_time, model_device, train)
+
+requires_cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available on this machine")
+DEVICES = ["cpu", pytest.param("cuda", marks=requires_cuda)]
 
 
 def fake_arrays(n=(96, 48, 48), separable=True, seed=0):
@@ -175,8 +178,8 @@ def test_training_learns_saves_and_is_reproducible(tmp_path):
             "validation_predictions.npz", "checkpoint_best.pt"} <= files
     assert json.loads((result.run_dir / "summary.json").read_text())["trainable_parameters"] == count_parameters(result.model)
 
-    reloaded = TinyConv1d(3)
-    metadata = load_checkpoint(reloaded, result.run_dir / "checkpoint_best.pt")
+    reloaded = TinyConv1d(3)  # created on the CPU; moved to the training device by load_checkpoint
+    metadata = load_checkpoint(reloaded, result.run_dir / "checkpoint_best.pt", device=model_device(result.model))
     assert metadata["epoch"] == result.best_epoch
     again = evaluate_split(reloaded, arrays, config, "validation")
     assert np.array_equal(again["predictions"], result.validation["predictions"])
@@ -194,6 +197,42 @@ def test_early_stopping_and_test_protection():
     with pytest.raises(PermissionError):
         evaluate_split(result.model, arrays, config, "test")
     assert "metrics" in evaluate_split(result.model, arrays, config, "test", allow_test=True)
+
+
+def test_evaluation_runs_on_the_model_device_whatever_the_training_device():
+    # Non-regression (Colab, CUDA available): a model reloaded on the CPU was evaluated with data sent to the
+    # device of config.device, hence "Input type (torch.cuda.FloatTensor) and weight type (torch.FloatTensor)".
+    arrays = fake_arrays()
+    config = TrainingConfig(experiment_id="TEST", input_name="acc", layout="channel_major", seed=0, batch_size=16,
+                            device="cuda")  # training device only; must not drive the evaluation
+    model = TinyConv1d(3)
+    result = evaluate_split(model, arrays, config, "validation")
+    assert model_device(model).type == "cpu" and len(result["predictions"]) == 48
+    loader = make_loaders(arrays, "acc", "channel_major", batch_size=16, seed=0)["validation"]
+    assert measure_inference_time(model, loader, repeats=1)["device"] == "cpu"
+
+
+@pytest.mark.parametrize("eval_device", DEVICES)
+@pytest.mark.parametrize("train_device", DEVICES)
+def test_checkpoint_reload_and_evaluation_across_devices(tmp_path, train_device, eval_device):
+    arrays = fake_arrays()
+    config = TrainingConfig(experiment_id="TEST", input_name="acc", layout="channel_major", seed=0, batch_size=16,
+                            max_epochs=40, patience=40, learning_rate=3e-2, device=train_device)
+    result = train(lambda: TinyConv1d(3), config, arrays, save=True, runs_root=tmp_path)
+    assert model_device(result.model).type == train_device
+
+    reloaded = TinyConv1d(3)
+    load_checkpoint(reloaded, result.run_dir / "checkpoint_best.pt", device=eval_device)
+    assert model_device(reloaded).type == eval_device
+    again = evaluate_split(reloaded, arrays, config, "validation")  # on the device of the reloaded model
+    assert np.array_equal(again["predictions"], result.validation["predictions"])
+    assert np.allclose(again["probabilities"], result.validation["probabilities"], atol=1e-4)
+
+    loader = make_loaders(arrays, "acc", "channel_major", batch_size=16, seed=0)["validation"]
+    fresh = TinyConv1d(3)  # on the CPU: an explicit device moves it before the evaluation
+    evaluate(fresh, loader, device=eval_device)
+    assert model_device(fresh).type == eval_device
+    assert measure_inference_time(reloaded, loader, repeats=1)["device"] == eval_device
 
 
 def test_inference_timing_reports_per_window_time():

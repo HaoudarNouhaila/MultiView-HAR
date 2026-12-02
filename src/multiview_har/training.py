@@ -52,10 +52,31 @@ class TrainingResult:
     summary: dict
 
 
-def resolve_device(name: str = "auto") -> torch.device:
-    if name == "auto":
+def resolve_device(name: str | torch.device = "auto") -> torch.device:
+    """'auto' -> CUDA if available, otherwise CPU; any other name or device is returned as a torch.device."""
+    if isinstance(name, str) and name == "auto":
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
     return torch.device(name)
+
+
+def model_device(model: nn.Module) -> torch.device:
+    """Device holding the parameters of the model (CPU for a model without parameters)."""
+    parameter = next(model.parameters(), None)
+    return parameter.device if parameter is not None else torch.device("cpu")
+
+
+def place_model(model: nn.Module, device: str | torch.device | None = None) -> torch.device:
+    """Device rule of the pipeline for evaluation and inference.
+
+    - device is None: the model stays where it is and the data are sent to the model's device;
+    - device is given ('auto', 'cpu', 'cuda', ...): the model is moved there first.
+    The model and the data are therefore always on the same device.
+    """
+    if device is None:
+        return model_device(model)
+    device = resolve_device(device)
+    model.to(device)
+    return device
 
 
 def count_parameters(model: nn.Module) -> int:
@@ -93,8 +114,12 @@ def train_one_epoch(model, loader, criterion, optimizer, device, grad_clip_norm=
 
 
 @torch.no_grad()
-def evaluate(model, loader, device, criterion=None) -> dict:
-    """Predictions of a loader: loss, labels, predictions, probabilities, participants and metrics."""
+def evaluate(model, loader, device: str | torch.device | None = None, criterion=None) -> dict:
+    """Predictions of a loader: loss, labels, predictions, probabilities, participants and metrics.
+
+    Device rule: see place_model (default: the device of the model).
+    """
+    device = place_model(model, device)
     model.eval()
     criterion = criterion or nn.CrossEntropyLoss()
     losses, labels_all, probabilities_all, subjects_all = [], [], [], []
@@ -167,29 +192,40 @@ def train(model_factory: Callable[[], nn.Module], config: TrainingConfig, arrays
 
 
 def evaluate_split(model: nn.Module, arrays: dict[str, np.ndarray], config: TrainingConfig, split: str,
-                   allow_test: bool = False) -> dict:
-    """Evaluate a trained model on one set. The test set requires allow_test=True (final evaluation only)."""
+                   allow_test: bool = False, device: str | torch.device | None = None) -> dict:
+    """Evaluate a trained model on one set. The test set requires allow_test=True (final evaluation only).
+
+    The evaluation runs on the device of the model, or on `device` if given (the model is then moved there);
+    config.device only concerns training.
+    """
     if split == "test" and not allow_test:
         raise PermissionError("the test set is reserved for the final evaluation (protocol, section 4)")
     loader = torch.utils.data.DataLoader(build_dataset(arrays, split, config.input_name, config.layout),
                                          batch_size=config.batch_size, shuffle=False)
-    return evaluate(model, loader, resolve_device(config.device))
+    return evaluate(model, loader, device)
 
 
-def load_checkpoint(model: nn.Module, path: Path) -> dict:
-    """Load the best weights of a run into `model`; returns the checkpoint metadata."""
+def load_checkpoint(model: nn.Module, path: Path, device: str | torch.device | None = None) -> dict:
+    """Load the best weights of a run into `model` and return the checkpoint metadata.
+
+    The weights are read on the CPU (a checkpoint written on a GPU can be read without one), then the model is
+    moved to `device` if given; otherwise it stays on its current device.
+    """
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     model.load_state_dict(checkpoint["model_state"])
+    if device is not None:
+        place_model(model, device)
     return {k: v for k, v in checkpoint.items() if k != "model_state"}
 
 
 @torch.no_grad()
-def measure_inference_time(model: nn.Module, loader, device: torch.device, repeats: int = 3) -> dict:
+def measure_inference_time(model: nn.Module, loader, device: str | torch.device | None = None, repeats: int = 3) -> dict:
     """Median time of `repeats` full passes over a loader (after one warm-up pass), per window and in total.
 
     Protocol, section 8: all models are timed in the same session, on the same hardware, with the same batch
-    size and number of threads.
+    size and number of threads. Device rule: see place_model.
     """
+    device = place_model(model, device)
     model.eval()
     timings = []
     for repeat in range(repeats + 1):
@@ -206,4 +242,4 @@ def measure_inference_time(model: nn.Module, loader, device: torch.device, repea
             timings.append(time.perf_counter() - start)
     total = float(np.median(timings))
     return {"seconds_per_pass": total, "milliseconds_per_window": 1000 * total / n, "windows": n,
-            "batch_size": loader.batch_size, "threads": torch.get_num_threads()}
+            "batch_size": loader.batch_size, "threads": torch.get_num_threads(), "device": device.type}
