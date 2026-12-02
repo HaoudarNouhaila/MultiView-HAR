@@ -4,7 +4,7 @@ Classification multi-vue de séries temporelles multivariées issues de capteurs
 
 Le projet compare des architectures CNN 1D et LSTM, trois stratégies de fusion (Early, Intermediate, Late) et une étude du regroupement des variables (*Variable Grouping Study*) : les 10 façons de répartir les six variables inertielles en deux vues de trois, dont un regroupement guidé par les relations statistiques entre variables.
 
-> **Statut : Phase 3 terminée (prétraitement).** Aucun modèle n'a encore été entraîné : aucun résultat de classification n'est disponible.
+> **Statut : Phase 4 terminée (pipeline PyTorch).** Aucun modèle n'a encore été entraîné : aucun résultat de classification n'est disponible.
 
 ## Questions de recherche
 
@@ -74,7 +74,8 @@ MultiView-HAR/
 │   ├── protocol.md         # protocole scientifique et hypothèses
 │   ├── experiment_log.md   # journal des décisions et des résultats
 │   ├── phase2_report.md    # rapport de l'analyse exploratoire (Phase 2)
-│   └── phase3_report.md    # rapport du prétraitement (Phase 3)
+│   ├── phase3_report.md    # rapport du prétraitement (Phase 3)
+│   └── phase4_report.md    # rapport du pipeline PyTorch (Phase 4)
 ├── notebooks/              # notebooks numérotés par étape
 │   ├── 01_data_overview.ipynb                # exploration initiale (Phase 1)
 │   ├── 02_distributions_and_subjects.ipynb   # distributions, échelles, effet participant (Phase 2.1)
@@ -82,7 +83,9 @@ MultiView-HAR/
 │   ├── 04_sensor_frame_consistency.ipynb     # repère commun accéléromètre / gyroscope (Phase 2.3)
 │   ├── 05_variable_dependencies.ipynb        # dépendances et score de cohésion des partitions (Phase 2.4)
 │   ├── 06_view_complementarity.ipynb         # complémentarité discriminante des vues (Phase 2.5)
-│   └── 07_preprocessing.ipynb                # standardisation, encodage, contrôles de fuite (Phase 3)
+│   ├── 07_preprocessing.ipynb                # standardisation, encodage, contrôles de fuite (Phase 3)
+│   ├── 08_pipeline_checks.ipynb              # vérifications et smoke tests du pipeline PyTorch (Phase 4)
+│   └── 09_colab_setup.ipynb                  # préparation et vérification d'une session Colab GPU (Phase 4)
 ├── results/
 │   ├── figures/            # figures retenues (versionnées)
 │   ├── tables/             # tableaux de résultats (versionnés)
@@ -111,6 +114,14 @@ py -3.12 -m venv .venv
 
 La commande standardise chaque variable avec les statistiques des 16 participants d'entraînement (paramètres : `configs/standardization.json`), encode les labels de 0 à 5 et écrit `data/processed/uci_har_standardized.npz` (entraînement, validation, test ; float32). Les empreintes SHA-256 attendues des tableaux sont listées dans `results/tables/phase3/processed_arrays.csv`.
 
+### Pipeline PyTorch
+
+`multiview_har.torch_data` (Dataset et DataLoader pour chaque entrée : `acc`, `gyro`, `early_fusion`, `two_views`, `body_acc`, `P01` à `P10`, en disposition `(B, 128, C)` ou `(B, C, 128)`), `multiview_har.training` (entraînement avec arrêt précoce sur le macro-F1 de validation, checkpoints, temps d'inférence), `multiview_har.metrics` et `multiview_har.tracking` (dossier de chaque run). Vérification rapide, sans résultat expérimental :
+
+```powershell
+.\.venv\Scripts\python.exe -m multiview_har.smoke --device cpu
+```
+
 ### Notebooks
 
 Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme kernel Jupyter. La seconde commande réexécute un notebook de haut en bas et régénère ses sorties (même commande pour les notebooks 02 à 07, qui écrivent aussi leurs figures et tables dans `results/figures/` et `results/tables/`) :
@@ -122,7 +133,7 @@ Les notebooks s'exécutent avec le Python du `.venv`, enregistré une fois comme
 
 ## Exécution sur Google Colab (GPU)
 
-Les entraînements sont exécutés sur Google Colab. Le protocole d'exécution (récupération du code, montage de Google Drive, vérification des versions) sera documenté en Phase 4.
+Les entraînements sont exécutés sur Google Colab avec `notebooks/09_colab_setup.ipynb` : vérification du GPU, montage de Google Drive (dossier des runs désigné par `MULTIVIEW_HAR_RUNS`), récupération du dépôt privé par un jeton GitHub en lecture seule stocké dans les secrets Colab (`GITHUB_TOKEN`, jamais écrit ni affiché), régénération des données prétraitées avec contrôle des empreintes SHA-256, suite de tests et smoke test en CUDA. Procédure détaillée : `docs/phase4_report.md`, section 7.
 
 Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà installé. Vérifier simplement les versions avec `python -m pytest tests/test_environment.py`.
 
@@ -134,7 +145,7 @@ Sur Colab, ne pas installer `requirements.txt` : PyTorch avec CUDA y est déjà 
 | 1 | Collecte et compréhension des données | terminée |
 | 2 | Analyse exploratoire | terminée |
 | 3 | Prétraitement et partitions | terminée |
-| 4 | Préparation PyTorch | à faire |
+| 4 | Préparation PyTorch | terminée (vérification Colab : notebook 09) |
 | 5 | Baseline Machine Learning | à faire |
 | 6 | Architectures mono-vue (E01–E04) | à faire |
 | 7 | Early Fusion (E05–E06) | à faire |

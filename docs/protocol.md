@@ -194,6 +194,7 @@ Expériences complémentaires envisagées : vue `body_acc` à la place de `total
 - **Late Fusion :** moyenne simple, puis moyenne pondérée dont le poids est choisi sur la validation. Biais connu : cette même validation a servi à l'early stopping des modèles mono-vue, ce qui peut rendre l'estimation de validation légèrement optimiste ; ce biais est documenté.
 - **Graines :** campagne pilote (une graine) pour vérifier les modèles et mesurer les durées, puis trois graines pour la campagne principale. Toutes les graines sont documentées.
 - **Déterminisme :** options déterministes de PyTorch activées lorsque c'est possible ; tout non-déterminisme résiduel sur GPU est documenté.
+- **Implémentation (Phase 4, `src/multiview_har/training.py`) :** pour chaque run, la graine fixe les poids initiaux (modèle créé après `set_seed`) et, par un générateur dédié, l'ordre des mini-batchs d'entraînement : à graine égale, deux architectures identiques reçoivent les mêmes poids initiaux et les mêmes batchs, quelle que soit la partition. Arrêt précoce sur le macro-F1 de validation (amélioration stricte, patience configurable), restauration des poids de la meilleure epoch ; optimiseur Adam ou AdamW, taux d'apprentissage, décroissance des poids, taille de batch, nombre maximal d'epochs et patience fixés en Phase 6 et identiques pour toutes les expériences comparées. Le chargeur de test n'est construit que sur demande explicite, pour l'évaluation finale.
 
 ## 8. Métriques et mesures
 
@@ -202,6 +203,7 @@ Expériences complémentaires envisagées : vue `body_acc` à la place de `total
 - **Coût :** nombre de paramètres entraînables, temps d'entraînement, temps d'inférence.
 - **Conditions de mesure des temps :** le temps d'inférence de tous les modèles est mesuré dans une même session, sur le même matériel, avec la même taille de batch et un nombre de threads fixé. Le nom du GPU est enregistré à chaque run.
 - **Agrégation :** moyenne et écart-type sur les graines ; performances par participant de test.
+- **Implémentation (Phase 4) :** `src/multiview_har/metrics.py` (macro-F1, accuracy, macro-précision, macro-rappel, micro-F1, F1 par classe, matrice de confusion ; macro-F1 par participant calculé sur les classes présentes chez ce participant) ; `training.count_parameters` et `training.measure_inference_time` (médiane de 3 passages complets après un passage d'échauffement, taille de batch et nombre de threads enregistrés).
 
 ## 9. Analyse statistique
 
@@ -219,6 +221,8 @@ Expériences complémentaires envisagées : vue `body_acc` à la place de `total
 
 Chaque run enregistre : identifiant d'expérience (et partition pour la VGS), configuration complète, graine, commit Git, environnement (versions des bibliothèques, matériel, GPU), courbes d'apprentissage, checkpoint et métriques. Chaque décision est consignée dans `experiment_log.md`.
 
+**Implémentation (Phase 4).** Chaque run écrit dans `<racine>/<expérience>/<expérience>_<entrée>_seed<graine>_<horodatage UTC>/` : `config.json`, `environment.json` (versions, matériel, GPU, commit et présence de modifications non commitées), `summary.json` (paramètres entraînables, meilleure epoch, durée), `history.csv` (courbes d'apprentissage), `validation_metrics.json`, `validation_predictions.npz` (probabilités, utilisées par la fusion tardive) et `checkpoint_best.pt`. La racine est `results/runs/` (non versionné) ou, sur Colab, un dossier de Google Drive désigné par la variable d'environnement `MULTIVIEW_HAR_RUNS`. Les métadonnées ne contiennent ni nom de machine, ni nom d'utilisateur, ni chemin absolu. Préparation de Colab : `notebooks/09_colab_setup.ipynb`.
+
 ## 12. Historique des modifications
 
 - **2026-12-02 (Phase 2.0) :** découpage train / validation par participants avancé de la Phase 3 au début de la Phase 2, afin que toutes les statistiques de l'analyse exploratoire, dont le score de cohésion (section 5.3), soient calculées sans les participants de validation. Sections modifiées : 4 (validation) et 5.3 (données).
@@ -226,3 +230,4 @@ Chaque run enregistre : identifiant d'expérience (et partition pour la VGS), co
 - **2026-12-02 (Phase 2.4) :** liste définitive des mesures de dépendance et résultat $P_{stat}$ = P01 (section 5.3) ; conséquences pour l'analyse de H7 (section 5.5). Énoncés des hypothèses inchangés.
 - **2026-12-02 (Phase 2.6) :** éléments de l'analyse exploratoire utiles à la décision de normalisation ajoutés à la section 4, sans décision (réservée à la Phase 3).
 - **2026-12-02 (Phase 3) :** normalisation, type de stockage, disposition des tenseurs et encodage des labels fixés (section 4).
+- **2026-12-02 (Phase 4) :** implémentation de l'entraînement, des métriques et de la traçabilité des runs décrite (sections 7, 8 et 11), sans modification des choix scientifiques.
