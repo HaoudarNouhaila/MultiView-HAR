@@ -140,8 +140,13 @@ def evaluate(model, loader, device: str | torch.device | None = None, criterion=
 
 
 def train(model_factory: Callable[[], nn.Module], config: TrainingConfig, arrays: dict[str, np.ndarray],
-          save: bool = True, runs_root: Path | None = None) -> TrainingResult:
-    """Train with early stopping on the validation macro-F1, restore the best epoch and save the run."""
+          save: bool = True, runs_root: Path | None = None, run_dir: Path | None = None) -> TrainingResult:
+    """Train with early stopping on the validation macro-F1, restore the best epoch and save the run.
+
+    The run is saved in `run_dir` if given (fixed location, used by the campaign to resume), otherwise in a new
+    timestamped directory under `runs_root`. summary.json is written last and atomically: its presence marks a
+    completed run.
+    """
     configure_determinism(config.deterministic)
     set_seed(config.seed)
     device = resolve_device(config.device)
@@ -149,7 +154,11 @@ def train(model_factory: Callable[[], nn.Module], config: TrainingConfig, arrays
     model = model_factory().to(device)  # created after set_seed: same seed -> same initial weights
     optimizer = make_optimizer(model, config)
     criterion = nn.CrossEntropyLoss()
-    run_dir = create_run_directory(config.experiment_id, config.input_name, config.seed, runs_root) if save else None
+    if run_dir is not None:
+        run_dir = Path(run_dir)
+        run_dir.mkdir(parents=True, exist_ok=True)
+    elif save:
+        run_dir = create_run_directory(config.experiment_id, config.input_name, config.seed, runs_root)
 
     history, best_f1, best_epoch, best_state, waited = [], -1.0, 0, None, 0
     start = time.perf_counter()
@@ -180,7 +189,6 @@ def train(model_factory: Callable[[], nn.Module], config: TrainingConfig, arrays
     if run_dir is not None:
         write_json(run_dir / "config.json", asdict(config))
         write_json(run_dir / "environment.json", {**environment_info(device), **git_state()})
-        write_json(run_dir / "summary.json", summary)
         write_json(run_dir / "validation_metrics.json",
                    {**validation["metrics"], "macro_f1_per_subject": validation["macro_f1_per_subject"]})
         history.to_csv(run_dir / "history.csv", index=False)
@@ -188,6 +196,8 @@ def train(model_factory: Callable[[], nn.Module], config: TrainingConfig, arrays
                  probabilities=validation["probabilities"], subjects=validation["subjects"])
         torch.save({"model_state": best_state, "epoch": best_epoch, "validation_macro_f1": best_f1,
                     "config": asdict(config)}, run_dir / "checkpoint_best.pt")
+        write_json(run_dir / "summary.json.tmp", summary)
+        (run_dir / "summary.json.tmp").replace(run_dir / "summary.json")  # completion marker, written last
     return TrainingResult(model, history, best_epoch, validation, run_dir, summary)
 
 
