@@ -1,6 +1,6 @@
 # Rapport de la Phase 4 — Pipeline PyTorch
 
-> **Statut :** pipeline implémenté et vérifié en local (CPU) ; préparation de Colab livrée sous forme de notebook (`notebooks/09_colab_setup.ipynb`), dont l'exécution sur GPU reste à consigner. Aucune expérience officielle n'a été lancée ; les scores des *smoke tests* ne sont pas des résultats expérimentaux.
+> **Statut :** pipeline implémenté et vérifié en local (CPU) puis sur Colab (GPU Tesla T4). La première exécution sur GPU a révélé un défaut de gestion des périphériques lors de l'évaluation d'un modèle rechargé, corrigé et couvert par des tests de non-régression (section 8) ; la réexécution de la version corrigée sur Colab conditionne la clôture de la phase. Aucune expérience officielle n'a été lancée ; les scores des *smoke tests* ne sont pas des résultats expérimentaux.
 
 ## 1. Objectifs et sous-étapes
 
@@ -69,6 +69,7 @@ Signaux en float32, labels en int64 (0 à 5), participants en int64. `time_major
 - **Sélection :** meilleure epoch = macro-F1 de validation le plus élevé (amélioration stricte, la plus précoce en cas d'égalité) ; arrêt précoce après `patience` epochs sans amélioration ; restauration des poids de la meilleure epoch.
 - **Évaluation :** probabilités (softmax), prédictions, métriques du protocole, macro-F1 par participant. `evaluate_split(..., "test")` lève une erreur sauf avec `allow_test=True`.
 - **Sorties d'un run :** `config.json`, `environment.json`, `summary.json` (paramètres entraînables, meilleure epoch, nombre d'epochs, arrêt précoce, durée, scores de validation), `history.csv`, `validation_metrics.json`, `validation_predictions.npz` (probabilités, utilisées par la fusion tardive E09/E10), `checkpoint_best.pt`.
+- **Règle des périphériques :** l'entraînement utilise `config.device` (`auto` : CUDA si disponible). L'évaluation, l'inférence et le rechargement suivent une règle unique (`place_model`) : sans périphérique explicite, les données sont envoyées sur le périphérique du modèle ; avec un périphérique explicite, le modèle y est d'abord déplacé. Les checkpoints sont lus sur le CPU puis placés sur le périphérique demandé, ce qui permet de recharger sur CPU un modèle entraîné sur GPU, et inversement.
 - **Coût :** `count_parameters` ; `measure_inference_time` (médiane de 3 passages complets après un passage d'échauffement ; synchronisation CUDA ; taille de batch et threads enregistrés).
 - **Hyperparamètres :** les valeurs de `TrainingConfig` sont des valeurs par défaut du pipeline ; les valeurs expérimentales sont fixées en Phase 6 (et en Phase 10 pour la VGS), identiques pour toutes les expériences comparées.
 
@@ -86,19 +87,34 @@ Signaux en float32, labels en int64 (0 à 5), participants en int64. `time_major
 
 **Contenu du notebook 09.** GPU et versions ; montage de Google Drive et dossier `MyDrive/MultiView-HAR/runs` (variable `MULTIVIEW_HAR_RUNS`) ; clonage ou mise à jour du dépôt ; installation du package sans dépendances (`pip install -e . --no-deps`, sans réinstaller PyTorch) et contrôle des versions ; téléchargement vérifié du dataset et régénération du prétraitement, avec comparaison des 15 empreintes SHA-256 au manifeste local ; suite de tests ; *smoke test* en CUDA avec contrôle de reproductibilité ; résumé à reporter dans le journal.
 
-**Résultats attendus sur Colab.** 15 tableaux identiques au manifeste (l'arithmétique float64 et la version de NumPy étant identiques, aucune différence n'est attendue) ; suite de tests réussie ; *smoke test* reproductible avec les options déterministes. Les scores du *smoke test* sur GPU peuvent différer de ceux du CPU (ordre des opérations flottantes) sans conséquence.
+**Arrêt en cas d'échec.** Les commandes du notebook passent par une fonction `run` qui affiche leur sortie et lève une erreur si leur code de retour est non nul ; l'exécution complète (*Tout exécuter*) s'arrête donc à la première commande en échec. Les commandes `!` d'IPython, qui ne s'interrompent pas en cas d'échec, ont été retirées. Le *smoke test* lève également une erreur s'il n'est pas reproductible.
+
+**Résultats obtenus sur Colab (commit `ba21adb`, exécution du 2026-12-02).**
+
+| Contrôle | Résultat |
+|---|---|
+| Matériel et versions | Tesla T4 (15 360 Mio), Python 3.13.16, PyTorch 2.14.1+cu130, CUDA 13.0, CUDA disponible |
+| Google Drive | monté ; dossier des runs créé |
+| Accès au dépôt privé | clonage réussi ; URL du dépôt sans identifiant ; jeton absent de `.git/config` |
+| Tests d'environnement | 8/8 |
+| Reproductibilité du prétraitement | 15/15 empreintes SHA-256 identiques au manifeste local |
+| Suite de tests | 94 réussis, 1 échec : `test_training_learns_saves_and_is_reproducible` (`RuntimeError: Input type (torch.cuda.FloatTensor) and weight type (torch.FloatTensor) should be the same`) |
+| *Smoke test* CUDA | cinq cas exécutés, pertes en baisse ; deux exécutions de même graine identiques sur GPU ; runs écrits sur Google Drive |
+
+**Analyse de l'échec.** Le test recharge le checkpoint dans un modèle créé sur le CPU, puis appelle `evaluate_split`, qui déterminait le périphérique à partir de `config.device` (`auto`, donc CUDA sur Colab) et y envoyait les données, sans déplacer le modèle. En local, `auto` désignant le CPU, le défaut restait invisible. Il s'agit d'un défaut du pipeline, et non du test : l'évaluation doit suivre le périphérique du modèle. La correction et les tests de non-régression sont décrits en section 8.
 
 ## 8. Résultats des tests et des smoke tests (local, CPU)
 
-- **Tests :** 95 réussis, dont 16 nouveaux dans `tests/test_pipeline.py` : graines et générateurs ; métriques sur des cas calculés à la main (macro-F1 = (0,8 + 2/3 + 4)/6) ; métadonnées sans information personnelle ; vues des 15 entrées ; dispositions et alignement ; absence de chargeur de test par défaut ; refus des participants partagés ; ordre des batchs identique entre partitions à graine égale ; détection d'un tableau modifié ; propagation avant et arrière (CNN, LSTM, deux vues) ; poids initiaux identiques à graine égale ; apprentissage d'un problème synthétique séparable (macro-F1 de validation > 0,9), sauvegarde et rechargement du checkpoint, reproductibilité de l'historique ; arrêt précoce et protection du test ; mesure du temps d'inférence ; chargement vérifié des données réelles pour toutes les entrées.
+- **Tests (après correction) :** 100 tests ; en local, 97 réussis et 3 ignorés faute de GPU (combinaisons CUDA du test de rechargement entre périphériques, exécutées sur Colab). `tests/test_pipeline.py` en compte 21 : graines et générateurs ; métriques sur des cas calculés à la main (macro-F1 = (0,8 + 2/3 + 4)/6) ; métadonnées sans information personnelle ; vues des 15 entrées ; dispositions et alignement ; absence de chargeur de test par défaut ; refus des participants partagés ; ordre des batchs identique entre partitions à graine égale ; détection d'un tableau modifié ; propagation avant et arrière (CNN, LSTM, deux vues) ; poids initiaux identiques à graine égale ; apprentissage d'un problème synthétique séparable (macro-F1 de validation > 0,9), sauvegarde et rechargement du checkpoint, reproductibilité de l'historique ; arrêt précoce et protection du test ; mesure du temps d'inférence ; chargement vérifié des données réelles pour toutes les entrées.
 - **Notebook 08 (données réelles) :** 15 tableaux conformes au manifeste ; batchs `(64, 128, C)` et `(64, C, 128)` pour les 15 entrées ; 7 contrôles d'alignement, d'appariement et de fuite satisfaits ; gradients finis et non nuls pour les trois types de modèles.
 - **Smoke test d'entraînement** (1 024 fenêtres d'entraînement, 512 de validation, 2 epochs, CPU) : cinq cas exécutés sans erreur, perte d'entraînement en baisse (par exemple 1,711 → 1,624 pour le CNN mono-vue) ; deux exécutions de même graine donnent des historiques identiques ; les mêmes valeurs sont obtenues par la commande `python -m multiview_har.smoke` et par le notebook. Macro-F1 de 0,08 à 0,26 : **valeurs sans portée expérimentale**.
-- **Difficultés rencontrées et corrections :** (1) le macro-F1 par participant moyennait d'abord les 6 classes même si un participant n'en présentait que certaines (classes absentes comptées à 0) ; la moyenne porte désormais sur les classes présentes ; (2) le test d'apprentissage synthétique exigeait plus d'epochs (40) pour que le mini-modèle sépare les 6 niveaux ; le critère (macro-F1 > 0,9) a été conservé ; (3) deux runs créés dans la même microseconde obtenaient le même nom de dossier (résolution de l'horloge système), ce qui faisait échouer la création du second : un suffixe `_1`, `_2`, … est désormais ajouté en cas de collision, sans jamais écraser un run existant, et le test crée 20 dossiers consécutifs pour vérifier ce cas.
+- **Difficultés rencontrées et corrections :** (1) le macro-F1 par participant moyennait d'abord les 6 classes même si un participant n'en présentait que certaines (classes absentes comptées à 0) ; la moyenne porte désormais sur les classes présentes ; (2) le test d'apprentissage synthétique exigeait plus d'epochs (40) pour que le mini-modèle sépare les 6 niveaux ; le critère (macro-F1 > 0,9) a été conservé ; (3) deux runs créés dans la même microseconde obtenaient le même nom de dossier (résolution de l'horloge système), ce qui faisait échouer la création du second : un suffixe `_1`, `_2`, … est désormais ajouté en cas de collision, sans jamais écraser un run existant, et le test crée 20 dossiers consécutifs pour vérifier ce cas ; (4) révélé sur Colab : l'évaluation d'un modèle rechargé sur le CPU envoyait les données sur le GPU désigné par `config.device` ; l'évaluation, l'inférence et le rechargement suivent désormais la règle de `place_model` (section 6).
+- **Tests de non-régression des périphériques :** (a) un modèle sur CPU évalué avec une configuration indiquant `cuda` reste évalué sur son périphérique (ce test échoue avec l'ancien code sur toute machine : en local, `Torch not compiled with CUDA enabled`) ; (b) entraînement, rechargement du checkpoint et évaluation pour les quatre combinaisons {CPU, CUDA} × {CPU, CUDA}, avec prédictions identiques et probabilités égales à 10⁻⁴ près, déplacement explicite d'un modèle par `evaluate(..., device=...)`, mesure du temps d'inférence sur le périphérique du modèle ; (c) le test d'origine recharge le checkpoint sur le périphérique d'entraînement et compare les prédictions exactement.
 
 ## 9. Limites et décisions pour la Phase 5
 
 **Limites.**
-- La vérification sur GPU (empreintes, tests, *smoke test* CUDA) dépend de l'exécution du notebook 09 sur Colab.
+- La version corrigée doit être réexécutée sur Colab (suite complète, y compris les combinaisons CUDA) avant le début de la Phase 5.
 - Le déterminisme sur GPU est demandé avec avertissements (`warn_only=True`) : une opération sans version déterministe serait signalée sans arrêt ; tout non-déterminisme résiduel sera documenté (protocole, section 7).
 - Un run interrompu sur Colab doit être relancé depuis le début (pas de reprise en cours d'entraînement) ; la durée des entraînements sur UCI HAR rend cette limite acceptable.
 - Les mini-modèles ne préjugent pas des architectures des Phases 6 à 10.
@@ -111,7 +127,7 @@ Signaux en float32, labels en int64 (0 à 5), participants en int64. `time_major
 ## 10. Fichiers, reproductibilité, confidentialité et publication
 
 - **Fichiers créés :** `src/multiview_har/` (`reproducibility.py`, `metrics.py`, `tracking.py`, `torch_data.py`, `training.py`, `smoke.py`) ; `tests/test_pipeline.py` ; `notebooks/08_pipeline_checks.ipynb` ; `notebooks/09_colab_setup.ipynb` ; présent rapport.
-- **Fichiers modifiés :** `docs/protocol.md` (sections 7, 8, 11 et 12), `docs/experiment_log.md`, `README.md`.
+- **Fichiers modifiés :** `docs/protocol.md` (sections 7, 8, 11 et 12), `docs/experiment_log.md`, `README.md` ; après la vérification sur Colab : `src/multiview_har/training.py` (règle des périphériques), `tests/test_pipeline.py` (non-régression), `notebooks/09_colab_setup.ipynb` (arrêt en cas d'échec).
 - **Reproductibilité :** historiques identiques pour deux exécutions de même graine ; mêmes résultats de *smoke test* entre la commande et le notebook ; seules les durées varient d'une exécution à l'autre.
 - **Confidentialité :** aucun jeton manipulé ni versionné ; métadonnées des runs sans nom de machine, nom d'utilisateur ni chemin absolu ; dossiers de runs (`results/runs/`) non versionnés.
 - **Publication :** dépôt privé, branche `main` uniquement ; le détail de l'audit est consigné dans le journal.
