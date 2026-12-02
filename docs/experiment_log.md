@@ -133,3 +133,12 @@ Les résultats ne sont jamais recopiés de mémoire : ils proviennent des sortie
 - **Tests :** suite complète 36/36 réussie en 6,1 s (local CPU, dataset présent).
 - **README :** statut, vérification empirique du chevauchement, enregistrement du kernel et réexécution des notebooks, tableau d'avancement.
 - **Décision :** fusion de `phase-1/data-loading` dans `main` par un commit de fusion (`--no-ff`), afin de conserver dans l'historique les sous-étapes 1.2a à 1.2d et la frontière de la phase. Aucun dépôt distant.
+
+## 2026-12-02 — Phase 2.0 : découpage train / validation par participants
+
+- **Branche Git :** `phase-2/eda`, créée depuis `main` (`e1ada02`).
+- **Décision de protocole :** découpage avancé de la Phase 3 au début de la Phase 2, pour qu'aucune statistique de l'analyse exploratoire ne soit calculée sur les participants de validation (protocole, sections 4, 5.3 et 12).
+- **Nombre de participants de validation :** 5 sur 21 (24 %). Compromis entre la fiabilité de l'estimation de validation, qui dépend du nombre de personnes et non du nombre de fenêtres corrélées, et le nombre de participants conservés pour l'entraînement (16). Validation croisée par groupes de participants non retenue : elle multiplierait le nombre d'entraînements sur GPU.
+- **Règle de sélection (`src/multiview_har/splits.py`) :** énumération des 20 349 ensembles de 5 participants ; distance en variation totale entre la distribution des classes de l'ensemble et celle des 16 autres participants (min 0,0022 ; médiane 0,0224 ; max 0,0891) ; conservation des 10 175 ensembles de distance inférieure ou égale à la médiane ; tirage uniforme avec la graine 0, fixée avant le tirage. La règle combine représentativité et absence de choix manuel des participants.
+- **Résultat :** validation = participants 8, 14, 21, 25, 27 (1 797 fenêtres) ; entraînement = 16 participants (5 555 fenêtres) ; distance 0,0198. Proportions de classes (WALKING → LAYING) : validation 0,161 / 0,144 / 0,128 / 0,178 / 0,199 / 0,190 ; entraînement 0,168 / 0,147 / 0,136 / 0,174 / 0,183 / 0,192. Les 6 activités sont présentes en validation ; aucun participant commun avec le test.
+- **Tests :** `tests/test_splits.py` (5 tests synthétiques et 1 test de reproduction de la sélection sur les données réelles).

@@ -91,7 +91,7 @@ Chaque hypothèse précise : l'énoncé testé, la justification a priori, les e
 
 - **Source :** UCI HAR, fichiers Inertial Signals. Vue 1 : `total_acc` (N, 128, 3). Vue 2 : `body_gyro` (N, 128, 3). Early Fusion : concaténation sur l'axe des canaux (N, 128, 6).
 - **Test :** test officiel (participants disjoints du train officiel), conservé intact et évalué **une seule fois**, en fin de campagne.
-- **Validation :** sous-ensemble de participants du train officiel, disjoint du reste du train. Nombre de participants et méthode de sélection : *à décider en Phase 3*.
+- **Validation :** 5 participants du train officiel (8, 14, 21, 25, 27 ; 1 797 fenêtres), disjoints des 16 participants d'entraînement (5 555 fenêtres). Règle de sélection, fixée en Phase 2.0 (2026-12-02) avant toute statistique de l'analyse exploratoire : parmi les $\binom{21}{5} = 20\,349$ ensembles possibles, conserver la moitié la plus représentative (distance en variation totale entre les distributions de classes de la validation et de l'entraînement inférieure ou égale à la médiane, 0,0224), puis tirer un ensemble au hasard avec la graine 0 ; distance obtenue : 0,0198. Implémentation : `src/multiview_har/splits.py`.
 - **Interdit :** toute séparation aléatoire des fenêtres (des fenêtres successives partagent 50 % de leurs échantillons, ce qui provoquerait une fuite de données).
 - **Statistiques ajustées sur le train uniquement :** paramètres de normalisation, matrice de corrélation servant au regroupement guidé (section 5.3), et toute autre statistique utilisée pour une décision de modélisation.
 - **Normalisation :** nécessité *à décider en Phase 3*. Point d'attention pour la VGS : sans standardisation par canal, une vue mixte mélange des grandeurs d'unités et d'échelles différentes (g et rad/s), et l'effet du regroupement serait confondu avec un effet d'échelle. Le prétraitement retenu est appliqué de façon identique à toutes les expériences.
@@ -139,7 +139,7 @@ Vue 2 (B, 128, 3) → [Encodeur spécifique E2] → H2 (B, T', d) ─┘
 
 ### 5.3 Regroupement guidé par les relations statistiques
 
-- **Données :** participants du train uniquement (après le découpage de la Phase 3), jamais la validation ni le test.
+- **Données :** les 16 participants d'entraînement uniquement (découpage fixé en Phase 2.0, section 4), jamais la validation ni le test.
 - **Mesure principale :** matrice des corrélations de Pearson en valeur absolue $|\rho_{ij}|$ entre les 6 variables, calculée sur l'ensemble des échantillons temporels des fenêtres d'entraînement.
 - **Score de cohésion d'une partition** $P = (V_1, V_2)$ : somme des dépendances à l'intérieur de chaque vue (3 paires par vue, 6 paires au total) :
 
@@ -218,3 +218,7 @@ Expériences complémentaires envisagées : vue `body_acc` à la place de `total
 ## 11. Traçabilité
 
 Chaque run enregistre : identifiant d'expérience (et partition pour la VGS), configuration complète, graine, commit Git, environnement (versions des bibliothèques, matériel, GPU), courbes d'apprentissage, checkpoint et métriques. Chaque décision est consignée dans `experiment_log.md`.
+
+## 12. Historique des modifications
+
+- **2026-12-02 (Phase 2.0) :** découpage train / validation par participants avancé de la Phase 3 au début de la Phase 2, afin que toutes les statistiques de l'analyse exploratoire, dont le score de cohésion (section 5.3), soient calculées sans les participants de validation. Sections modifiées : 4 (validation) et 5.3 (données).
