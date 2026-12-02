@@ -39,7 +39,20 @@ Le même budget de recherche s'applique à toutes les expériences entraînées,
 
 ## 5. Exécution sur Colab
 
-1. Importer `notebooks/11_training_campaign_colab.ipynb` (*Fichier → Importer un notebook*), autoriser le secret `GITHUB_TOKEN` pour ce notebook, choisir un GPU T4.
+1. Importer `notebooks/11_training_campaign_colab.ipynb` (*Fichier → Importer un notebook*), autoriser le secret `GITHUB_TOKEN` pour ce notebook (nécessaire tant que le dépôt est privé), choisir un GPU T4.
 2. *Exécution → Tout exécuter* ; autoriser Google Drive. Le notebook clone ou met à jour le dépôt, exécute la suite de tests, régénère et vérifie les données, calibre, affiche l'estimation, puis lance la campagne.
 3. En cas de déconnexion ou de fin de session : relancer *Tout exécuter* ; la campagne reprend.
 4. À la fin, le notebook produit `campaign_results.zip` (résultats légers, sans checkpoint), téléchargé et copié sur Google Drive. Le placer dans `results/runs/` du dépôt local (dossier non versionné) pour l'analyse des Phases 6 à 10.
+
+## 6. Analyse des résultats partiels pendant la campagne
+
+1. **Export sur Colab :** dans une seconde session Colab (CPU suffisant), exécuter `notebooks/12_export_partial_results_colab.ipynb`. Le notebook lit le dossier de la campagne sur Google Drive sans le modifier, n'utilise ni le dépôt ni le jeton, et produit `campaign_results_partial.zip` (fichiers légers, sans checkpoint). Variante : télécharger le dossier `campaign` depuis l'interface web de Google Drive (archive zip) ou utiliser un dossier synchronisé par Google Drive pour ordinateur.
+2. **Analyse locale :** placer l'archive dans `results/runs/` (non versionné), puis :
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m multiview_har.campaign_report results/runs/campaign_results_partial.zip
+   ```
+
+3. **Sorties** (`results/runs/campaign_report/`, non versionné) : `status.csv`, `progress.csv`, `summary.csv` recalculés à partir des fichiers des runs ; `search.csv` (macro-F1 de validation des 4 configurations) ; `f1_per_class.csv` ; `validation_macro_f1.png` (graines et moyenne par expérience, B01 en référence) ; `report.md`.
+
+**Règles d'interprétation.** Le rapport porte la mention **PARTIAL** tant que des runs restent à exécuter ; un run n'est compté comme terminé que si son `summary.json` est présent. Seule la validation est lue (la campagne ne produit aucune prédiction sur le test). Une expérience avec moins de 3 graines est incomplète ; aucun test statistique n'est calculé sur des résultats partiels et les hypothèses ne sont analysées qu'à la fin de la campagne. Les runs arrêtés à 60 epochs sans arrêt précoce sont listés (sous-apprentissage possible). Fonctionnement vérifié par `tests/test_campaign_report.py` (export du notebook 12, run en cours ignoré, analyse identique depuis une archive ou un dossier, protection contre l'écrasement d'un dossier existant).
